@@ -13,6 +13,29 @@ export const LAMBDA_ENDPOINT: string =
 
 export type SiteId = 'portfolio' | 'stocknear';
 
+/**
+ * Websites whose backend is set up. A site switched off here is never requested,
+ * so it causes no failed calls. Turn stocknear on after adding the STOCKNEAR_
+ * values to the Lambda function.
+ */
+export const ENABLED_SITES: Record<SiteId, boolean> = {
+  portfolio: true,
+  stocknear: false,
+};
+
+/**
+ * The Lambda only accepts browser calls from the live site, so a page opened on
+ * localhost would be refused (CORS). Local pages therefore skip the backend and
+ * show sample data. Set this to true after adding http://localhost:5173 to the
+ * Function URL's allowed origins.
+ */
+const LIVE_ON_LOCALHOST = false;
+
+const IS_LOCAL =
+  typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+const BACKEND_ON = Boolean(LAMBDA_ENDPOINT) && (!IS_LOCAL || LIVE_ON_LOCALHOST);
+
 export interface ClusterInfo {
   name: string;
   region: string;
@@ -44,7 +67,7 @@ export interface AccountResponse {
 
 /** Returns null when no URL is set or the call fails; callers then show sample data. */
 async function getJson<T>(params: Record<string, string>, signal?: AbortSignal): Promise<T | null> {
-  if (!LAMBDA_ENDPOINT) return null;
+  if (!BACKEND_ON) return null;
   try {
     const res = await fetch(`${LAMBDA_ENDPOINT}?${new URLSearchParams(params)}`, { signal });
     if (!res.ok) return null;
@@ -64,6 +87,7 @@ function label(iso: string, interval: TimeInterval): string {
 }
 
 export async function fetchSite(site: SiteId, interval: TimeInterval, signal?: AbortSignal): Promise<SiteResponse | null> {
+  if (!ENABLED_SITES[site]) return null;
   const data = await getJson<SiteResponse>({ site, range: interval }, signal);
   if (!data?.metrics || !data.cluster?.service) return null;
   const metrics: Record<string, MetricData> = {};

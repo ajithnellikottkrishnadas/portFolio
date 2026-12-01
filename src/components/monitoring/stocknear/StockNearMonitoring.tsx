@@ -5,32 +5,6 @@ import ClusterPanel from '../shared/ClusterPanel';
 import LiveBadge from '../shared/LiveBadge';
 import { useMonitoring } from '../hooks/useMonitoring';
 import { useSiteData } from '../hooks/useLiveData';
-import type { ClusterInfo } from '../services/monitoringApi';
-import { STOCKNEAR_TRAFFIC, STOCKNEAR_LATENCY, STOCKNEAR_CPU, STOCKNEAR_MEMORY, STOCKNEAR_ERRORS, STOCKNEAR_HEALTHY } from '../services/dataFetching';
-
-/** Shown until the STOCKNEAR_ values are added to the Lambda function. */
-const SAMPLE_METRICS: Record<string, MetricData> = {
-  traffic: STOCKNEAR_TRAFFIC,
-  latency: STOCKNEAR_LATENCY,
-  cpu: STOCKNEAR_CPU,
-  memory: STOCKNEAR_MEMORY,
-  errors: STOCKNEAR_ERRORS,
-  healthy: STOCKNEAR_HEALTHY,
-};
-
-const SAMPLE_CLUSTER: ClusterInfo = {
-  name: 'SN-ECS01',
-  region: 'ap-south-1',
-  service: {
-    name: 'SN-SVC01',
-    status: 'ACTIVE',
-    desired: 2,
-    running: 2,
-    pending: 0,
-    azs: { 'ap-south-1a': 1, 'ap-south-1b': 1 },
-    scaling: { enabled: false },
-  },
-};
 
 const EMPTY_METRIC: MetricData = {
   metricName: '',
@@ -40,20 +14,54 @@ const EMPTY_METRIC: MetricData = {
   stats: { min: 0, max: 0, avg: 0, sum: 0 },
 };
 
+/** What will appear here once the project is deployed. */
+const PLANNED = ['ECS cluster and tasks', 'CPU and memory', 'Requests and latency'];
+
 export default function StockNearMonitoring() {
   const { interval, setInterval } = useMonitoring();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Stays null until stocknear is switched on in ENABLED_SITES (services/monitoringApi.ts).
   const live = useSiteData('stocknear', interval);
-
-  const source = live ? live.metrics : SAMPLE_METRICS;
-  const metric = (key: string): MetricData => source[key] ?? EMPTY_METRIC;
-  const cluster = live ? live.cluster : SAMPLE_CLUSTER;
-  const running = cluster.service.running;
-  const taskWord = running === 1 ? 'task' : 'tasks';
 
   const toggleCollapse = (key: string) => {
     setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
   };
+
+  if (!live) {
+    return (
+      <section className="space-y-6">
+        <div>
+          <div className="flex items-center gap-3">
+            <h2 className="text-3xl font-bold text-white">StockNear</h2>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              In development
+            </span>
+          </div>
+          <p className="font-mono text-xs text-white/60 mt-1">Second project</p>
+        </div>
+
+        <div className="rounded-2xl border border-dashed border-white/15 bg-white/5 p-8 text-center">
+          <p className="text-lg font-semibold text-white">Project in building stage</p>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-white/60">
+            The infrastructure for this project is still being built. Its live monitoring will appear here once it is deployed.
+          </p>
+          <ul className="mt-5 flex flex-wrap justify-center gap-2">
+            {PLANNED.map((item) => (
+              <li key={item} className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/50">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
+  }
+
+  const metric = (key: string): MetricData => live.metrics[key] ?? EMPTY_METRIC;
+  const cluster = live.cluster;
+  const running = cluster.service.running;
+  const taskWord = running === 1 ? 'task' : 'tasks';
 
   return (
     <section className="space-y-6">
@@ -61,9 +69,9 @@ export default function StockNearMonitoring() {
         <div>
           <div className="flex items-center gap-3">
             <h2 className="text-3xl font-bold text-white">StockNear</h2>
-            <LiveBadge live={live !== null} />
+            <LiveBadge live />
           </div>
-          <p className="font-mono text-xs text-white/60 mt-1">api.stocknear.com</p>
+          <p className="font-mono text-xs text-white/60 mt-1">Second project</p>
         </div>
         <TimeRangeSelector selected={interval} onSelect={setInterval} />
       </div>
@@ -134,11 +142,11 @@ export default function StockNearMonitoring() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <MetricCard metric={metric('traffic')} title="Requests" color="#38bdf8" chartType="area" />
-                  <p className="text-xs text-white/50 mt-2">API requests received, per chart point</p>
+                  <p className="text-xs text-white/50 mt-2">Requests received, per chart point</p>
                 </div>
                 <div>
                   <MetricCard metric={metric('latency')} title="Latency" color="#f59e0b" chartType="line" />
-                  <p className="text-xs text-white/50 mt-2">Average response time from API to clients (milliseconds)</p>
+                  <p className="text-xs text-white/50 mt-2">Average response time (milliseconds)</p>
                 </div>
               </div>
             </div>
