@@ -1,0 +1,25 @@
+{
+  "name": "monitoring-lambda",
+  "version": "1.0.0",
+  "description": "Lambda functions for fetching CloudWatch and billing metrics",
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc",
+    "bundle": "esbuild metrics-handler.ts --bundle --platform=node --target=node18 --outfile=dist/index.js --external:@aws-sdk/*",
+    "deploy": "npm run bundle && zip -j dist/function.zip dist/index.js node_modules && aws lambda update-function-code --function-name monitoring-metrics --zip-file fileb://dist/function.zip"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-cloudwatch": "^3.400.0",
+    "@aws-sdk/client-ce": "^3.400.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.119",
+    "@types/node": "^18.0.0",
+    "aws-lambda": "^1.0.7",
+    "esbuild": "^0.19.0",
+    "typescript": "^5.0.0"
+  }
+}

@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANP-IN infrastructure, detailed</title>
+<style>
+  :root { --bg:#0b1020; --panel:#111a2e; --ink:#e6edf7; --muted:#9fb0c8; --line:#2a3852; --sky:#38bdf8; --violet:#a78bfa; --green:#4ade80; --amber:#fcd34d; --rose:#fb7185; --slate:#94a3b8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", Inter, Arial, sans-serif; }
+  .wrap { max-width: 1640px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 32px 0 10px; color: var(--sky); letter-spacing: .02em; }
+  .lede { color: var(--muted); margin: 0 0 16px; max-width: 110ch; }
+  .canvas { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #0d1528; }
+  svg { display: block; min-width: 1600px; width: 1600px; height: auto; }
+  .t { font-size: 12px; fill: var(--ink); }
+  .ts { font-size: 11px; fill: var(--muted); }
+  .th { font-size: 13px; font-weight: 700; fill: #fff; }
+  .lab { font-size: 11px; fill: var(--sky); }
+  .lab-g { font-size: 11px; fill: var(--green); }
+  .lab-a { font-size: 11px; fill: var(--amber); }
+  .lab-r { font-size: 11px; fill: var(--rose); }
+  .box { fill: #15213a; stroke: var(--line); stroke-width: 1.2; rx: 8; }
+  .cloud { fill: rgba(56,189,248,.03); stroke: rgba(56,189,248,.55); stroke-width: 1.6; }
+  .vpc { fill: rgba(74,222,128,.04); stroke: rgba(74,222,128,.7); stroke-width: 1.6; stroke-dasharray: 7 5; }
+  .az { fill: rgba(255,255,255,.015); stroke: rgba(148,163,255,.4); stroke-dasharray: 3 3; }
+  .pub { fill: rgba(74,222,128,.10); stroke: rgba(74,222,128,.55); }
+  .prv { fill: rgba(56,189,248,.09); stroke: rgba(56,189,248,.5); }
+  .out { fill: rgba(148,163,184,.04); stroke: rgba(148,163,184,.5); stroke-dasharray: 5 4; }
+  .sec { fill: rgba(252,211,77,.06); stroke: rgba(252,211,77,.8); stroke-dasharray: 5 3; }
+  .svc { fill: #1d2b47; stroke: var(--sky); }
+  .ecs { fill: #2a2140; stroke: var(--violet); }
+  .net { fill: #14322a; stroke: var(--green); }
+  .sec-box { fill: #33290f; stroke: var(--amber); }
+  .iam { fill: #2e1c2a; stroke: var(--rose); }
+  .ext { fill: #1b2230; stroke: var(--slate); }
+  .arr { fill: none; stroke: #cbd5e1; stroke-width: 1.5; }
+  .arr-d { fill: none; stroke: #cbd5e1; stroke-width: 1.4; stroke-dasharray: 5 4; }
+  .arr-g { fill: none; stroke: var(--green); stroke-width: 1.6; }
+  .arr-a { fill: none; stroke: var(--amber); stroke-width: 1.4; stroke-dasharray: 4 3; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sky); font-weight: 600; background: #0f1a30; }
+  code { font-family: Consolas, "JetBrains Mono", monospace; font-size: 12px; color: #c7d2fe; overflow-wrap: anywhere; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-block; margin-right: 16px; font-size: 12px; color: var(--muted); }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ANP-IN infrastructure: detailed diagram</h1>
+  <p class="lede">Every resource in the production setup, with its name, its network range (CIDR), its security-group rules, what is attached to what, and each connection with its port. Scroll the diagram sideways on small screens. Replace <code>&lt;account-id&gt;</code> with your 12-digit AWS account ID when you use the names in the console.</p>
+
+  <div class="legend">
+    <span><i class="sw" style="background:#475569"></i>Outside AWS</span>
+    <span><i class="sw" style="background:#38bdf8"></i>Regional service</span>
+    <span><i class="sw" style="background:#a78bfa"></i>Compute (ECS)</span>
+    <span><i class="sw" style="background:#4ade80"></i>Network</span>
+    <span><i class="sw" style="background:#fcd34d"></i>Security group</span>
+    <span><i class="sw" style="background:#fb7185"></i>Identity (IAM)</span>
+    <span>Solid arrow: traffic · dashed: control, validation or optional path</span>
+  </div>
+
+  <div class="canvas">
+  <svg viewBox="0 0 1600 1120" role="img" aria-labelledby="dt dd">
+    <title id="dt">ANP-IN infrastructure, detailed</title>
+    <desc id="dd">Visitor and GitHub outside AWS. Inside the AWS Cloud in ap-south-1: Route 53, ACM, IAM, ECR and CloudWatch. Inside the VPC 10.0.0.0/16: internet gateway, the internet-facing load balancer with its security group, the target group, two availability zones each with a public and a private subnet, the NAT gateway in zone a, and two ECS Fargate tasks with their security group.</desc>
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#cbd5e1"/></marker>
+      <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4ade80"/></marker>
+      <marker id="y" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#fcd34d"/></marker>
+    </defs>
+
+    <!-- OUTSIDE AWS -->
+    <rect x="24" y="50" width="272" height="560" rx="14" class="out"/>
+    <text x="36" y="72" class="th">Outside AWS</text>
+
+    <rect x="40" y="90" width="240" height="78" rx="8" class="ext"/>
+    <text x="54" y="112" class="th">Visitor (browser)</text>
+    <text x="54" y="130" class="ts">Opens https://www.ajithnellikott.in</text>
+    <text x="54" y="146" class="ts">DNS 53 → Route 53 · HTTPS 443 → ALB</text>
+
+    <rect x="40" y="200" width="240" height="70" rx="8" class="ext"/>
+    <text x="54" y="222" class="th">GoDaddy (registrar)</text>
+    <text x="54" y="240" class="ts">Nameservers = 4 Route 53 NS values</text>
+    <text x="54" y="256" class="ts">Domain registration stays here</text>
+
+    <rect x="40" y="300" width="240" height="78" rx="8" class="ext"/>
+    <text x="54" y="322" class="th">GitHub repo</text>
+    <text x="54" y="340" class="ts">ajithnellikottkrishnadas/portFolio</text>
+    <text x="54" y="356" class="ts">Push to main starts deploy.yml</text>
+
+    <rect x="40" y="410" width="240" height="180" rx="8" class="ext"/>
+    <text x="54" y="432" class="th">GitHub Actions (deploy job)</text>
+    <text x="54" y="452" class="ts">1. OIDC token, audience sts.amazonaws.com</text>
+    <text x="54" y="470" class="ts">2. Assume ANP-IN-GHDEPLOY01 (temporary)</text>
+    <text x="54" y="488" class="ts">3. docker push image:&lt;commit-sha&gt; → ECR</text>
+    <text x="54" y="506" class="ts">4. RegisterTaskDefinition + UpdateService</text>
+    <text x="54" y="524" class="ts">5. Wait for service stability (HTTPS 443)</text>
+    <text x="54" y="550" class="lab">Secret: AWS_ROLE_ARN</text>
+    <text x="54" y="566" class="lab">Variables: AWS_REGION, ECR_REPOSITORY,</text>
+    <text x="54" y="580" class="lab">ECS_CLUSTER, ECS_SERVICE, ECS_TASK_FAMILY,</text>
+    <text x="54" y="594" class="lab">ECS_CONTAINER_NAME</text>
+
+    <!-- AWS CLOUD -->
+    <rect x="320" y="30" width="1260" height="1060" rx="14" class="cloud"/>
+    <text x="340" y="56" class="th" style="font-size:14px">AWS Cloud · ap-south-1 (Mumbai) · account &lt;account-id&gt;</text>
+
+    <!-- Global-style services -->
+    <rect x="340" y="80" width="300" height="130" rx="8" class="svc"/>
+    <text x="354" y="102" class="th">Route 53 hosted zone</text>
+    <text x="354" y="120" class="ts">ajithnellikott.in (public)</text>
+    <text x="354" y="136" class="ts">A alias @ → ANP-IN-ALB01 (ap-south-1)</text>
+    <text x="354" y="152" class="ts">A alias www → ANP-IN-ALB01</text>
+    <text x="354" y="168" class="ts">NS ×4 · SOA · ACM validation CNAMEs</text>
+    <text x="354" y="190" class="ts">Evaluate target health: yes · simple routing</text>
+
+    <rect x="660" y="80" width="260" height="130" rx="8" class="svc"/>
+    <text x="674" y="102" class="th">ACM certificate</text>
+    <text x="674" y="120" class="ts">ajithnellikott.in + www.ajithnellikott.in</text>
+    <text x="674" y="136" class="ts">RSA 2048 · DNS validation · Issued</text>
+    <text x="674" y="152" class="ts">Export: disabled (public cert)</text>
+    <text x="674" y="168" class="ts">Attached to ALB listener HTTPS:443</text>
+    <text x="674" y="190" class="ts">Renews automatically while CNAME exists</text>
+
+    <rect x="940" y="80" width="300" height="130" rx="8" class="iam"/>
+    <text x="954" y="102" class="th">IAM</text>
+    <text x="954" y="120" class="ts">OIDC provider token.actions.githubusercontent.com</text>
+    <text x="954" y="136" class="ts">ANP-IN-GHDEPLOY01: trust aud sts.amazonaws.com,</text>
+    <text x="954" y="152" class="ts">sub repo:…/portFolio:ref:refs/heads/main</text>
+    <text x="954" y="168" class="ts">+ sts:TagSession · inline ANP-IN-GHDEPLOY-POLICY01</text>
+    <text x="954" y="190" class="ts">ANP-IN-EXECROLE01 (ECS tasks) · ecs-tasks trust</text>
+
+    <rect x="1260" y="80" width="300" height="130" rx="8" class="svc"/>
+    <text x="1274" y="102" class="th">ECR repository anp-in-ecr01</text>
+    <text x="1274" y="120" class="ts">Private · tags IMMUTABLE · scan on push</text>
+    <text x="1274" y="136" class="ts">Encryption AES-256 · lifecycle: keep last 10</text>
+    <text x="1274" y="152" class="ts">Pull by ECS task via NAT (HTTPS 443)</text>
+    <text x="1274" y="168" class="ts">Push only by ANP-IN-GHDEPLOY01</text>
+    <text x="1274" y="190" class="ts">Budget ANP-IN-BUDGET01 · $100 / month</text>
+
+    <!-- VPC -->
+    <rect x="340" y="236" width="1220" height="740" rx="10" class="vpc"/>
+    <text x="356" y="260" class="th" style="fill:#86efac">VPC ANP-IN-VPC01 · 10.0.0.0/16 · DNS hostnames and resolution on</text>
+
+    <rect x="700" y="276" width="200" height="50" rx="8" class="net"/>
+    <text x="714" y="296" class="th">ANP-IN-IGW01</text>
+    <text x="714" y="312" class="ts">Internet gateway, attached to VPC</text>
+
+    <!-- ALB and its security group -->
+    <rect x="600" y="346" width="420" height="118" rx="10" class="sec"/>
+    <text x="612" y="364" class="lab-a">SG ANP-IN-ALBSG01 · attached to ALB</text>
+    <rect x="620" y="374" width="380" height="54" rx="8" class="net"/>
+    <text x="634" y="392" class="th">ANP-IN-ALB01 · Application Load Balancer</text>
+    <text x="634" y="408" class="ts">Internet-facing · IPv4 · subnets SUBPUB01 + SUBPUB02</text>
+    <text x="634" y="422" class="ts">HTTP:80 → 301 redirect to HTTPS:443 · HTTPS:443 → TG</text>
+    <text x="612" y="450" class="lab-a">Inbound: TCP 80 and TCP 443 from 0.0.0.0/0 · Outbound: all (default)</text>
+
+    <!-- Target group -->
+    <rect x="620" y="478" width="380" height="54" rx="8" class="net"/>
+    <text x="634" y="496" class="th">ANP-IN-TG01 · Target group</text>
+    <text x="634" y="512" class="ts">Target type IP · HTTP 8080 · targets = ECS task IPs</text>
+    <text x="634" y="526" class="ts">Health /health · success 200 · 15 s / 5 s · 2 healthy / 2 unhealthy</text>
+
+    <!-- Availability zone A -->
+    <rect x="360" y="560" width="560" height="350" rx="10" class="az"/>
+    <text x="372" y="580" class="th" style="font-size:12px">Availability zone ap-south-1a</text>
+    <rect x="380" y="590" width="520" height="118" rx="8" class="pub"/>
+    <text x="394" y="608" class="th">ANP-IN-SUBPUB01 · public · 10.0.0.0/20*</text>
+    <text x="394" y="624" class="ts">Route table ANP-IN-RTPUB01: 0.0.0.0/0 → ANP-IN-IGW01</text>
+    <text x="394" y="640" class="ts">ALB node in zone a (ANP-IN-ALB01)</text>
+    <rect x="640" y="652" width="240" height="48" rx="6" class="net"/>
+    <text x="652" y="670" class="th">ANP-IN-NAT01 · NAT gateway</text>
+    <text x="652" y="686" class="ts">Elastic IP ANP-IN-EIP01 · zonal</text>
+
+    <rect x="380" y="716" width="520" height="184" rx="8" class="prv"/>
+    <text x="394" y="734" class="th">ANP-IN-SUBPRV01 · private · 10.0.32.0/20*</text>
+    <text x="394" y="750" class="ts">Route table ANP-IN-RTPRV01: 0.0.0.0/0 → ANP-IN-NAT01</text>
+    <rect x="420" y="764" width="440" height="110" rx="8" class="ecs"/>
+    <text x="434" y="784" class="th">ECS task 1 · ANP-IN-SVC01 (Fargate)</text>
+    <text x="434" y="802" class="ts">Container ANP-IN-WEB01 · nginx · port 8080</text>
+    <text x="434" y="818" class="ts">ENI in SUBPRV01 · private IP · no public IP</text>
+    <text x="434" y="834" class="ts">0.25 vCPU · 0.5 GB · SG ANP-IN-ECSSG01</text>
+    <text x="434" y="850" class="ts">Logs to /ecs/ANP-IN-WEB01 · stream ecs/ANP-IN-WEB01/&lt;id&gt;</text>
+
+    <!-- Availability zone B -->
+    <rect x="980" y="560" width="560" height="350" rx="10" class="az"/>
+    <text x="992" y="580" class="th" style="font-size:12px">Availability zone ap-south-1b</text>
+    <rect x="1000" y="590" width="520" height="118" rx="8" class="pub"/>
+    <text x="1014" y="608" class="th">ANP-IN-SUBPUB02 · public · 10.0.16.0/20*</text>
+    <text x="1014" y="624" class="ts">Route table ANP-IN-RTPUB01 (same as zone a)</text>
+    <text x="1014" y="640" class="ts">ALB node in zone b (ANP-IN-ALB01)</text>
+    <text x="1014" y="686" class="ts">No NAT here (NAT is in zone a only)</text>
+
+    <rect x="1000" y="716" width="520" height="184" rx="8" class="prv"/>
+    <text x="1014" y="734" class="th">ANP-IN-SUBPRV02 · private · 10.0.48.0/20*</text>
+    <text x="1014" y="750" class="ts">Route table ANP-IN-RTPRV01 (same NAT route)</text>
+    <rect x="1040" y="764" width="440" height="110" rx="8" class="ecs"/>
+    <text x="1054" y="784" class="th">ECS task 2 · ANP-IN-SVC01 (Fargate)</text>
+    <text x="1054" y="802" class="ts">Container ANP-IN-WEB01 · nginx · port 8080</text>
+    <text x="1054" y="818" class="ts">ENI in SUBPRV02 · private IP · no public IP</text>
+    <text x="1054" y="834" class="ts">0.25 vCPU · 0.5 GB · SG ANP-IN-ECSSG01</text>
+    <text x="1054" y="850" class="ts">Logs to /ecs/ANP-IN-WEB01 · stream ecs/ANP-IN-WEB01/&lt;id&gt;</text>
+
+    <!-- Security group for ECS tasks -->
+    <rect x="410" y="906" width="1050" height="32" rx="8" class="sec-box"/>
+    <text x="424" y="926" class="lab-a" style="font-size:12px">SG ANP-IN-ECSSG01 · Inbound: TCP 8080 from security group ANP-IN-ALBSG01 only (no CIDR) · Outbound: all (default)</text>
+
+    <!-- Bottom row: ECS control plane and logs -->
+    <rect x="340" y="990" width="820" height="88" rx="8" class="svc"/>
+    <text x="354" y="1012" class="th">ECS cluster ANP-IN-ECS01 (Fargate) · service ANP-IN-SVC01</text>
+    <text x="354" y="1030" class="ts">Desired 2 tasks · rolling update · circuit breaker with rollback · no public IP</text>
+    <text x="354" y="1046" class="ts">Task definition ANP-IN-TASK01: awsvpc, 0.25 vCPU / 0.5 GB, container ANP-IN-WEB01:8080</text>
+    <text x="354" y="1062" class="ts">Execution role ANP-IN-EXECROLE01 · image anp-in-ecr01:&lt;commit-sha&gt;</text>
+
+    <rect x="1180" y="990" width="380" height="88" rx="8" class="svc"/>
+    <text x="1194" y="1012" class="th">CloudWatch log group</text>
+    <text x="1194" y="1030" class="ts">/ecs/ANP-IN-WEB01 · retention 1 month</text>
+    <text x="1194" y="1046" class="ts">Written by the awslogs driver from the task</text>
+    <text x="1194" y="1062" class="ts">Read in CloudWatch Logs console</text>
+
+    <!-- CONNECTIONS -->
+    <!-- Visitor → Route 53 (DNS 53) -->
+    <path d="M280 129 H340" class="arr" marker-end="url(#a)"/>
+    <text x="284" y="124" class="lab">DNS 53</text>
+    <!-- GoDaddy → Route 53 (NS delegation) -->
+    <path d="M280 235 H340" class="arr-d" marker-end="url(#a)"/>
+    <text x="284" y="230" class="lab">NS delegation</text>
+    <!-- Route 53 → ALB (alias) -->
+    <path d="M490 210 V405 H620" class="arr" marker-end="url(#a)"/>
+    <text x="496" y="300" class="lab">A alias → ALB</text>
+    <!-- ACM → ALB (certificate) -->
+    <path d="M920 210 V374" class="arr-d" marker-end="url(#a)"/>
+    <text x="926" y="296" class="lab-g">TLS cert on HTTPS:443</text>
+    <!-- Visitor HTTPS to ALB via IGW -->
+    <text x="46" y="180" class="ts" style="fill:#86efac">HTTPS 443 → IGW → ALB</text>
+    <!-- IGW → ALB -->
+    <path d="M800 326 V374" class="arr-g" marker-end="url(#g)"/>
+    <!-- ALB → TG -->
+    <path d="M800 428 V478" class="arr" marker-end="url(#a)"/>
+    <text x="808" y="458" class="lab">forward HTTPS:443 → TG</text>
+    <!-- TG → AZ a and AZ b -->
+    <path d="M700 532 V560" class="arr" marker-end="url(#a)"/>
+    <path d="M900 532 V560" class="arr" marker-end="url(#a)"/>
+    <text x="906" y="548" class="lab">HTTP 8080 to task IPs</text>
+    <!-- NAT → IGW (0.0.0.0/0, outbound) -->
+    <path d="M640 676 H590 V301 H700" class="arr-g" marker-end="url(#g)"/>
+    <text x="596" y="650" class="lab-g" style="font-size:10px">outbound 0.0.0.0/0</text>
+    <!-- ECS task 1 → NAT (outbound 443) -->
+    <path d="M760 764 V700" class="arr-g" marker-end="url(#g)"/>
+    <text x="766" y="740" class="lab-g" style="font-size:10px">443 out</text>
+    <!-- ECS task 2 → NAT (outbound via zone a) -->
+    <path d="M1100 764 V720 H880 V700" class="arr-d" marker-end="url(#g)"/>
+    <!-- ECS → CloudWatch -->
+    <path d="M1300 874 V990" class="arr-d" marker-end="url(#a)"/>
+    <text x="1306" y="934" class="lab">logs 443</text>
+    <!-- ECR → ECS (image pull via NAT) -->
+    <!-- GitHub Actions → AWS -->
+    <path d="M280 470 H320" class="arr" marker-end="url(#a)"/>
+    <text x="284" y="464" class="lab" style="font-size:10px">OIDC → STS</text>
+    <!-- GitHub → Actions -->
+    <path d="M160 378 V410" class="arr" marker-end="url(#a)"/>
+    <text x="168" y="398" class="ts">push main</text>
+  </svg>
+  </div>
+  <p class="note">* Subnet CIDRs are the wizard's usual defaults for a /16 split into four /20 blocks. Confirm them in VPC → Subnets, and use the values shown there in any firewall or routing notes.</p>
+
+  <h2>Security groups and rules</h2>
+  <table>
+    <thead><tr><th>Security group</th><th>Attached to</th><th>Direction</th><th>Protocol and port</th><th>Source or destination</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><code>ANP-IN-ALBSG01</code></td><td>ANP-IN-ALB01 (load balancer)</td><td>Inbound</td><td>TCP 80</td><td><code>0.0.0.0/0</code> (anywhere)</td><td>Accept HTTP so it can redirect to HTTPS</td></tr>
+      <tr><td><code>ANP-IN-ALBSG01</code></td><td>ANP-IN-ALB01</td><td>Inbound</td><td>TCP 443</td><td><code>0.0.0.0/0</code></td><td>Accept HTTPS visitors</td></tr>
+      <tr><td><code>ANP-IN-ALBSG01</code></td><td>ANP-IN-ALB01</td><td>Outbound</td><td>All (default)</td><td><code>0.0.0.0/0</code></td><td>Reach the target IPs on port 8080 in the private subnets</td></tr>
+      <tr><td><code>ANP-IN-ECSSG01</code></td><td>ECS tasks (ANP-IN-SVC01)</td><td>Inbound</td><td>TCP 8080</td><td>Security group <code>ANP-IN-ALBSG01</code> (not an IP range)</td><td>Only the load balancer may reach nginx; visitors cannot reach a task directly</td></tr>
+      <tr><td><code>ANP-IN-ECSSG01</code></td><td>ECS tasks</td><td>Outbound</td><td>All (default)</td><td><code>0.0.0.0/0</code>, through the NAT gateway</td><td>Pull the image from ECR, send logs, call AWS APIs</td></tr>
+      <tr><td>Default VPC security group</td><td>Not used</td><td>—</td><td>—</td><td>—</td><td>Left untouched</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Routing</h2>
+  <table>
+    <thead><tr><th>Route table</th><th>Associated subnets</th><th>Routes</th></tr></thead>
+    <tbody>
+      <tr><td><code>ANP-IN-RTPUB01</code></td><td><code>ANP-IN-SUBPUB01</code>, <code>ANP-IN-SUBPUB02</code></td><td><code>10.0.0.0/16</code> → local · <code>0.0.0.0/0</code> → <code>ANP-IN-IGW01</code></td></tr>
+      <tr><td><code>ANP-IN-RTPRV01</code></td><td><code>ANP-IN-SUBPRV01</code>, <code>ANP-IN-SUBPRV02</code></td><td><code>10.0.0.0/16</code> → local · <code>0.0.0.0/0</code> → <code>ANP-IN-NAT01</code></td></tr>
+      <tr><td><code>ANP-IN-RTMAIN01</code> (main)</td><td>None</td><td><code>10.0.0.0/16</code> → local only</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Network resources</h2>
+  <table>
+    <thead><tr><th>Resource</th><th>Name</th><th>Location and range</th><th>Settings</th></tr></thead>
+    <tbody>
+      <tr><td>VPC</td><td><code>ANP-IN-VPC01</code></td><td><code>10.0.0.0/16</code></td><td>Tenancy default · DNS hostnames and resolution on</td></tr>
+      <tr><td>Public subnet A</td><td><code>ANP-IN-SUBPUB01</code></td><td>ap-south-1a · <code>10.0.0.0/20</code>*</td><td>Auto-assign public IPv4 on (for the NAT and the ALB node)</td></tr>
+      <tr><td>Public subnet B</td><td><code>ANP-IN-SUBPUB02</code></td><td>ap-south-1b · <code>10.0.16.0/20</code>*</td><td>ALB node only</td></tr>
+      <tr><td>Private subnet A</td><td><code>ANP-IN-SUBPRV01</code></td><td>ap-south-1a · <code>10.0.32.0/20</code>*</td><td>No public IPs · ECS task 1</td></tr>
+      <tr><td>Private subnet B</td><td><code>ANP-IN-SUBPRV02</code></td><td>ap-south-1b · <code>10.0.48.0/20</code>*</td><td>No public IPs · ECS task 2</td></tr>
+      <tr><td>Internet gateway</td><td><code>ANP-IN-IGW01</code></td><td>Attached to the VPC</td><td>Route target for the public route table</td></tr>
+      <tr><td>Elastic IP</td><td><code>ANP-IN-EIP01</code></td><td>Public IPv4 address</td><td>Assigned to the NAT gateway</td></tr>
+      <tr><td>NAT gateway</td><td><code>ANP-IN-NAT01</code></td><td>In <code>ANP-IN-SUBPUB01</code> (zone a only)</td><td>Connectivity type public · uses <code>ANP-IN-EIP01</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Load balancer, listeners and target group</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Setting</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td><code>ANP-IN-ALB01</code></td><td>Scheme, type, IP</td><td>Internet-facing · Application Load Balancer · IPv4</td></tr>
+      <tr><td><code>ANP-IN-ALB01</code></td><td>Subnets</td><td><code>ANP-IN-SUBPUB01</code> and <code>ANP-IN-SUBPUB02</code></td></tr>
+      <tr><td><code>ANP-IN-ALB01</code></td><td>Security group</td><td><code>ANP-IN-ALBSG01</code></td></tr>
+      <tr><td>Listener HTTP:80</td><td>Default action</td><td>Redirect to HTTPS:443, status 301</td></tr>
+      <tr><td>Listener HTTPS:443</td><td>Certificate and policy</td><td>ACM certificate for <code>ajithnellikott.in</code> and <code>www</code> · policy <code>ELBSecurityPolicy-TLS13-1-2-2021-06</code></td></tr>
+      <tr><td>Listener HTTPS:443</td><td>Default action</td><td>Forward to <code>ANP-IN-TG01</code> (weight 100)</td></tr>
+      <tr><td><code>ANP-IN-TG01</code></td><td>Type, protocol, port</td><td>IP addresses · HTTP · 8080 · VPC <code>ANP-IN-VPC01</code> · HTTP1</td></tr>
+      <tr><td><code>ANP-IN-TG01</code></td><td>Health check</td><td>HTTP · path <code>/health</code> · success 200 · every 15 s · timeout 5 s · 2 healthy and 2 unhealthy thresholds</td></tr>
+    </tbody>
+  </table>
+
+  <h2>ECS service and task definition</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Setting</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Cluster <code>ANP-IN-ECS01</code></td><td>Capacity</td><td>AWS Fargate only</td></tr>
+      <tr><td>Service <code>ANP-IN-SVC01</code></td><td>Desired tasks</td><td>2 (set to 0 only to pause the site)</td></tr>
+      <tr><td>Service <code>ANP-IN-SVC01</code></td><td>Networking</td><td>VPC <code>ANP-IN-VPC01</code> · subnets <code>ANP-IN-SUBPRV01</code> and <code>ANP-IN-SUBPRV02</code> · security group <code>ANP-IN-ECSSG01</code> · public IP off</td></tr>
+      <tr><td>Service <code>ANP-IN-SVC01</code></td><td>Load balancing</td><td><code>ANP-IN-ALB01</code> · listener HTTPS:443 · target group <code>ANP-IN-TG01</code> · container <code>ANP-IN-WEB01</code> port 8080</td></tr>
+      <tr><td>Service <code>ANP-IN-SVC01</code></td><td>Deployments</td><td>Rolling update · deployment circuit breaker with rollback on</td></tr>
+      <tr><td>Task definition <code>ANP-IN-TASK01</code></td><td>Compute and mode</td><td>Fargate · awsvpc · Linux/X86_64 · 0.25 vCPU · 0.5 GB</td></tr>
+      <tr><td>Task definition <code>ANP-IN-TASK01</code></td><td>Roles</td><td>Execution role <code>ANP-IN-EXECROLE01</code> · task role none</td></tr>
+      <tr><td>Container <code>ANP-IN-WEB01</code></td><td>Image and port</td><td><code>&lt;account-id&gt;.dkr.ecr.ap-south-1.amazonaws.com/anp-in-ecr01:&lt;commit-sha&gt;</code> · port 8080 TCP · essential</td></tr>
+      <tr><td>Container <code>ANP-IN-WEB01</code></td><td>Logging (awslogs)</td><td>Group <code>/ecs/ANP-IN-WEB01</code> · region ap-south-1 · stream prefix <code>ecs</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Container registry, logs and budget</h2>
+  <table>
+    <thead><tr><th>Resource</th><th>Name</th><th>Setting</th></tr></thead>
+    <tbody>
+      <tr><td>ECR repository</td><td><code>anp-in-ecr01</code></td><td>Private · tag immutability: immutable · scan on push · encryption AES-256 · lifecycle: keep last 10 images</td></tr>
+      <tr><td>CloudWatch log group</td><td><code>/ecs/ANP-IN-WEB01</code></td><td>Retention 1 month</td></tr>
+      <tr><td>AWS Budget</td><td><code>ANP-IN-BUDGET01</code></td><td>Monthly cost budget of 100 USD with email alerts</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Identity and access (IAM)</h2>
+  <table>
+    <thead><tr><th>Identity</th><th>Type</th><th>Trusted by</th><th>Permissions</th></tr></thead>
+    <tbody>
+      <tr><td>OIDC provider</td><td>Identity provider</td><td><code>https://token.actions.githubusercontent.com</code> · audience <code>sts.amazonaws.com</code></td><td>Lets GitHub present tokens to AWS</td></tr>
+      <tr><td><code>ANP-IN-GHDEPLOY01</code></td><td>Role</td><td>Federated, through the OIDC provider. Actions <code>sts:AssumeRoleWithWebIdentity</code> and <code>sts:TagSession</code>. Conditions: <code>aud</code> equals <code>sts.amazonaws.com</code>; <code>sub</code> equals <code>repo:ajithnellikottkrishnadas/portFolio:ref:refs/heads/main</code></td><td>Inline <code>ANP-IN-GHDEPLOY-POLICY01</code>: ECR login; push to <code>anp-in-ecr01</code>; ECS describe, register task definition and update service; <code>iam:PassRole</code> on <code>ANP-IN-EXECROLE01</code></td></tr>
+      <tr><td><code>ANP-IN-EXECROLE01</code></td><td>Role</td><td>Service <code>ecs-tasks.amazonaws.com</code></td><td>AWS managed <code>AmazonECSTaskExecutionRolePolicy</code>: pull from ECR, write logs</td></tr>
+    </tbody>
+  </table>
+
+  <h2>DNS and certificate</h2>
+  <table>
+    <thead><tr><th>Record or item</th><th>Type</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td><code>ajithnellikott.in</code></td><td>A (alias)</td><td>→ <code>ANP-IN-ALB01</code>, region ap-south-1, evaluate target health yes</td></tr>
+      <tr><td><code>www.ajithnellikott.in</code></td><td>A (alias)</td><td>→ <code>ANP-IN-ALB01</code>, region ap-south-1, evaluate target health yes</td></tr>
+      <tr><td>Hosted zone NS</td><td>NS</td><td>Four <code>awsdns</code> names, also entered at GoDaddy as the nameservers</td></tr>
+      <tr><td>ACM validation</td><td>CNAME (two)</td><td>Created by ACM for <code>ajithnellikott.in</code> and <code>www</code>; keep for renewal</td></tr>
+      <tr><td>ACM certificate</td><td>Public, RSA 2048</td><td>Names <code>ajithnellikott.in</code> and <code>www.ajithnellikott.in</code> · status Issued</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Traffic and ports, end to end</h2>
+  <table>
+    <thead><tr><th>Flow</th><th>From</th><th>To</th><th>Port and protocol</th><th>Allowed by</th></tr></thead>
+    <tbody>
+      <tr><td>Name lookup</td><td>Visitor</td><td>Route 53 nameservers</td><td>53 UDP and TCP</td><td>Public DNS</td></tr>
+      <tr><td>Website</td><td>Visitor</td><td><code>ANP-IN-ALB01</code> through <code>ANP-IN-IGW01</code></td><td>443 HTTPS (80 redirects)</td><td><code>ANP-IN-ALBSG01</code> from 0.0.0.0/0</td></tr>
+      <tr><td>Load balancer to tasks</td><td><code>ANP-IN-ALB01</code> nodes in SUBPUB01 and SUBPUB02</td><td>ECS tasks in SUBPRV01 and SUBPRV02</td><td>8080 TCP (also used for health checks on <code>/health</code>)</td><td><code>ANP-IN-ECSSG01</code> from security group <code>ANP-IN-ALBSG01</code></td></tr>
+      <tr><td>Task to internet</td><td>ECS tasks</td><td>ECR, CloudWatch, AWS APIs</td><td>443 HTTPS, outbound</td><td><code>ANP-IN-RTPRV01</code> → NAT → IGW</td></tr>
+      <tr><td>Image pull</td><td>ECS task launch</td><td><code>anp-in-ecr01</code></td><td>443 HTTPS</td><td>Execution role <code>ANP-IN-EXECROLE01</code></td></tr>
+      <tr><td>Logs</td><td>ECS tasks</td><td>CloudWatch <code>/ecs/ANP-IN-WEB01</code></td><td>443 HTTPS</td><td>Execution role</td></tr>
+      <tr><td>Deploy login</td><td>GitHub Actions</td><td>AWS STS</td><td>443 HTTPS</td><td>OIDC trust for <code>main</code> only</td></tr>
+      <tr><td>Image push</td><td>GitHub Actions</td><td><code>anp-in-ecr01</code></td><td>443 HTTPS</td><td><code>ANP-IN-GHDEPLOY-POLICY01</code></td></tr>
+      <tr><td>Deploy</td><td>GitHub Actions</td><td>ECS <code>ANP-IN-SVC01</code></td><td>443 HTTPS</td><td><code>ANP-IN-GHDEPLOY-POLICY01</code></td></tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>

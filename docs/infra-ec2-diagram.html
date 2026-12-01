@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ANP-IN on ECS with EC2 (Linux)</title>
+<style>
+  body { margin: 0; background: #0b1020; color: #e6edf7; font: 13px "Segoe UI", Arial, sans-serif; }
+  .wrap { padding: 20px; width: 1500px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #9fb0c8; margin: 0 0 12px; }
+  svg { display: block; width: 1500px; height: auto; }
+  .t { font-size: 12px; fill: #e6edf7; }
+  .th { font-size: 13px; font-weight: 700; fill: #fff; }
+  .ts { font-size: 11px; fill: #9fb0c8; }
+  .lab { font-size: 11px; fill: #38bdf8; }
+  .lab-g { font-size: 11px; fill: #4ade80; }
+  .lab-a { font-size: 11px; fill: #fcd34d; }
+  .ext { fill: #1b2230; stroke: #94a3b8; }
+  .svc { fill: #1d2b47; stroke: #38bdf8; }
+  .net { fill: #14322a; stroke: #4ade80; }
+  .sec { fill: #33290f; stroke: #fcd34d; }
+  .iam { fill: #2e1c2a; stroke: #fb7185; }
+  .ec2 { fill: #1e2a3d; stroke: #60a5fa; stroke-width: 1.4; }
+  .ctr { fill: #2a2140; stroke: #a78bfa; }
+  .cloud { fill: rgba(56,189,248,.03); stroke: rgba(56,189,248,.55); stroke-width: 1.6; }
+  .vpc { fill: rgba(74,222,128,.04); stroke: rgba(74,222,128,.7); stroke-dasharray: 7 5; stroke-width: 1.6; }
+  .az { fill: rgba(255,255,255,.015); stroke: rgba(148,163,255,.4); stroke-dasharray: 3 3; }
+  .pub { fill: rgba(74,222,128,.10); stroke: rgba(74,222,128,.55); }
+  .prv { fill: rgba(56,189,248,.09); stroke: rgba(56,189,248,.5); }
+  .out { fill: rgba(148,163,184,.04); stroke: rgba(148,163,184,.5); stroke-dasharray: 5 4; }
+  .arr { fill: none; stroke: #cbd5e1; stroke-width: 1.5; }
+  .arr-d { fill: none; stroke: #cbd5e1; stroke-width: 1.4; stroke-dasharray: 5 4; }
+  .arr-g { fill: none; stroke: #4ade80; stroke-width: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ANP-IN on ECS with EC2 (Linux)</h1>
+  <p class="sub">Same network, load balancer, DNS and certificate. Instead of Fargate tasks, EC2 instances run the containers. Each instance runs the ECS agent, which starts nginx containers and reports back to the cluster.</p>
+  <svg viewBox="0 0 1500 1040" role="img" aria-label="ECS on EC2 architecture">
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#cbd5e1"/></marker>
+      <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4ade80"/></marker>
+    </defs>
+
+    <!-- Outside AWS -->
+    <rect x="20" y="50" width="250" height="500" rx="14" class="out"/>
+    <text x="34" y="72" class="th">Outside AWS</text>
+    <rect x="36" y="90" width="218" height="66" rx="8" class="ext"/>
+    <text x="48" y="112" class="th">Visitor (browser)</text>
+    <text x="48" y="130" class="ts">HTTPS 443 · DNS 53</text>
+    <rect x="36" y="186" width="218" height="60" rx="8" class="ext"/>
+    <text x="48" y="208" class="th">GoDaddy</text>
+    <text x="48" y="226" class="ts">Nameservers → Route 53</text>
+    <rect x="36" y="270" width="218" height="150" rx="8" class="ext"/>
+    <text x="48" y="292" class="th">GitHub Actions</text>
+    <text x="48" y="312" class="ts">Build and push image to ECR</text>
+    <text x="48" y="330" class="ts">Register task definition revision</text>
+    <text x="48" y="348" class="ts">Update service ANP-IN-SVC01</text>
+    <text x="48" y="366" class="ts">Assume ANP-IN-GHDEPLOY01 (OIDC)</text>
+
+    <!-- AWS Cloud -->
+    <rect x="290" y="30" width="1190" height="1000" rx="14" class="cloud"/>
+    <text x="310" y="56" class="th" style="font-size:14px">AWS Cloud · ap-south-1 (Mumbai)</text>
+
+    <rect x="310" y="76" width="260" height="84" rx="8" class="svc"/>
+    <text x="324" y="98" class="th">Route 53</text>
+    <text x="324" y="116" class="ts">ajithnellikott.in · A alias → ALB</text>
+    <text x="324" y="132" class="ts">www → ALB · ACM validation CNAMEs</text>
+
+    <rect x="590" y="76" width="260" height="84" rx="8" class="svc"/>
+    <text x="604" y="98" class="th">ACM</text>
+    <text x="604" y="116" class="ts">Certificate for apex and www</text>
+    <text x="604" y="132" class="ts">Attached to ALB HTTPS:443</text>
+
+    <rect x="870" y="76" width="300" height="84" rx="8" class="iam"/>
+    <text x="884" y="98" class="th">IAM</text>
+    <text x="884" y="116" class="ts">ANP-IN-GHDEPLOY01: OIDC deploy role</text>
+    <text x="884" y="132" class="ts">ANP-IN-EXECROLE01 · instance role</text>
+
+    <rect x="1190" y="76" width="270" height="84" rx="8" class="svc"/>
+    <text x="1204" y="98" class="th">ECR anp-in-ecr01</text>
+    <text x="1204" y="116" class="ts">Images pulled by instances (via NAT)</text>
+    <text x="1204" y="132" class="ts">Tags immutable · scan on push</text>
+
+    <!-- VPC -->
+    <rect x="310" y="190" width="1150" height="660" rx="10" class="vpc"/>
+    <text x="326" y="212" class="th" style="fill:#86efac">VPC ANP-IN-VPC01 · 10.0.0.0/16</text>
+
+    <rect x="720" y="232" width="200" height="46" rx="8" class="net"/>
+    <text x="734" y="252" class="th">ANP-IN-IGW01</text>
+    <text x="734" y="268" class="ts">Internet gateway</text>
+
+    <rect x="560" y="300" width="520" height="92" rx="8" class="sec"/>
+    <text x="574" y="320" class="lab-a">SG ANP-IN-ALBSG01 · on ALB</text>
+    <rect x="580" y="330" width="480" height="48" rx="8" class="net"/>
+    <text x="594" y="350" class="th">ANP-IN-ALB01 · Application Load Balancer</text>
+    <text x="594" y="366" class="ts">HTTP:80 → 301 · HTTPS:443 → ANP-IN-TG01 (ACM)</text>
+    <text x="574" y="386" class="lab-a">In: TCP 80, 443 from 0.0.0.0/0</text>
+
+    <rect x="580" y="408" width="480" height="50" rx="8" class="net"/>
+    <text x="594" y="428" class="th">ANP-IN-TG01 · Target group (type Instance)</text>
+    <text x="594" y="446" class="ts">Targets: instance IP and dynamic host port · health /health</text>
+
+    <!-- AZ a -->
+    <rect x="330" y="480" width="540" height="350" rx="10" class="az"/>
+    <text x="342" y="500" class="th" style="font-size:12px">Availability zone ap-south-1a</text>
+    <rect x="350" y="512" width="500" height="86" rx="8" class="pub"/>
+    <text x="364" y="530" class="th">ANP-IN-SUBPUB01 · public · 10.0.0.0/20*</text>
+    <rect x="600" y="540" width="230" height="46" rx="6" class="net"/>
+    <text x="612" y="558" class="th">ANP-IN-NAT01</text>
+    <text x="612" y="574" class="ts">EIP ANP-IN-EIP01 · outbound only</text>
+
+    <rect x="350" y="612" width="500" height="206" rx="8" class="prv"/>
+    <text x="364" y="630" class="th">ANP-IN-SUBPRV01 · private · 10.0.32.0/20*</text>
+    <rect x="370" y="642" width="460" height="164" rx="8" class="ec2"/>
+    <text x="384" y="662" class="th">EC2 instance (Linux, ECS-optimised AMI)</text>
+    <text x="384" y="680" class="ts">Launched by Auto Scaling group · joins ANP-IN-ECS01</text>
+    <text x="384" y="696" class="ts">ECS agent · Docker · instance SG allows 32768-60999 from ALB SG</text>
+    <rect x="390" y="714" width="420" height="78" rx="6" class="ctr"/>
+    <text x="404" y="734" class="th">Container ANP-IN-WEB01 (nginx)</text>
+    <text x="404" y="752" class="ts">Container port 8080 → random host port (dynamic)</text>
+    <text x="404" y="768" class="ts">Logs to /ecs/ANP-IN-WEB01 (awslogs driver)</text>
+
+    <!-- AZ b -->
+    <rect x="910" y="480" width="540" height="350" rx="10" class="az"/>
+    <text x="922" y="500" class="th" style="font-size:12px">Availability zone ap-south-1b</text>
+    <rect x="930" y="512" width="500" height="86" rx="8" class="pub"/>
+    <text x="944" y="530" class="th">ANP-IN-SUBPUB02 · public · 10.0.16.0/20*</text>
+    <text x="944" y="552" class="ts">ALB node in zone b (no NAT here)</text>
+
+    <rect x="930" y="612" width="500" height="206" rx="8" class="prv"/>
+    <text x="944" y="630" class="th">ANP-IN-SUBPRV02 · private · 10.0.48.0/20*</text>
+    <rect x="950" y="642" width="460" height="164" rx="8" class="ec2"/>
+    <text x="964" y="662" class="th">EC2 instance (Linux, ECS-optimised AMI)</text>
+    <text x="964" y="680" class="ts">Launched by Auto Scaling group · joins ANP-IN-ECS01</text>
+    <text x="964" y="696" class="ts">ECS agent · Docker · instance SG allows 32768-60999 from ALB SG</text>
+    <rect x="970" y="714" width="420" height="78" rx="6" class="ctr"/>
+    <text x="984" y="734" class="th">Container ANP-IN-WEB01 (nginx)</text>
+    <text x="984" y="752" class="ts">Container port 8080 → random host port (dynamic)</text>
+    <text x="984" y="768" class="ts">Logs to /ecs/ANP-IN-WEB01 (awslogs driver)</text>
+
+    <!-- Scaling and instance security group -->
+    <rect x="330" y="836" width="1100" height="44" rx="8" class="sec"/>
+    <text x="344" y="858" class="lab-a" style="font-size:12px">Instance SG (ANP-IN-ECSSG01): inbound TCP 32768-60999 from ANP-IN-ALBSG01 only · outbound all · ports 8080 for the task</text>
+
+    <!-- Control plane -->
+    <rect x="310" y="900" width="560" height="110" rx="8" class="svc"/>
+    <text x="324" y="922" class="th">ECS cluster ANP-IN-ECS01 (EC2)</text>
+    <text x="324" y="940" class="ts">Capacity provider → Auto Scaling group (min 2, desired 2, max 4)</text>
+    <text x="324" y="956" class="ts">Service ANP-IN-SVC01: desired 2, target group ANP-IN-TG01</text>
+    <text x="324" y="972" class="ts">Task definition ANP-IN-TASK01: EC2 compatible, bridge mode</text>
+    <text x="324" y="990" class="ts">Placement: spread across AZ, binpack on instances</text>
+
+    <rect x="900" y="900" width="580" height="110" rx="8" class="svc"/>
+    <text x="914" y="922" class="th">Auto Scaling group + CloudWatch</text>
+    <text x="914" y="940" class="ts">ECS-optimised AMI · user data writes ECS_CLUSTER=ANP-IN-ECS01</text>
+    <text x="914" y="956" class="ts">Instance role includes AmazonEC2ContainerServiceforEC2Role</text>
+    <text x="914" y="972" class="ts">Logs: /ecs/ANP-IN-WEB01 · retention 1 month</text>
+
+    <!-- Connections -->
+    <path d="M286 122 H310" class="arr" marker-end="url(#a)"/>
+    <text x="290" y="116" class="lab">DNS 53</text>
+    <path d="M286 216 H310" class="arr-d" marker-end="url(#a)"/>
+    <path d="M440 160 V300 H580" class="arr" marker-end="url(#a)"/>
+    <text x="446" y="232" class="lab">alias → ALB</text>
+    <path d="M740 300 V278" class="arr-g" marker-end="url(#g)"/>
+    <path d="M800 378 V408" class="arr" marker-end="url(#a)"/>
+    <text x="808" y="398" class="lab">forward 443 → TG</text>
+    <path d="M700 458 V480" class="arr" marker-end="url(#a)"/>
+    <path d="M1120 458 V480" class="arr" marker-end="url(#a)"/>
+    <text x="1128" y="470" class="lab">target = instance IP:host port</text>
+    <path d="M640 586 V540" class="arr-g" marker-end="url(#g)"/>
+    <path d="M500 698 V586 H600" class="arr-g" marker-end="url(#g)"/>
+    <text x="504" y="700" class="lab-g" style="font-size:10px">443 out</text>
+    <path d="M1000 642 V600 H720 V278" class="arr-d" marker-end="url(#g)"/>
+    <path d="M1120 820 V836" class="arr-d" marker-end="url(#a)"/>
+    <text x="1128" y="832" class="lab" style="font-size:10px">scales instances</text>
+  </svg>
+  <p class="sub">* Subnet ranges are the wizard's defaults; confirm them under VPC → Subnets. The EC2 version needs the instance security group and the target group type Instance, because the containers use dynamic host ports.</p>
+</div>
+</body>
+</html>

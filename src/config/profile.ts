@@ -26,6 +26,7 @@ export const navItems = [
   { id: 'experience', label: 'Experience' },
   { id: 'projects', label: 'Projects' },
   { id: 'ecosystem', label: 'Architecture' },
+  { id: 'monitoring', label: 'Monitoring' },
   { id: 'education', label: 'Education' },
   { id: 'goals', label: 'Goals' },
   { id: 'contact', label: 'Contact' },

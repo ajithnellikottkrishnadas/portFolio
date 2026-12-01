@@ -10,6 +10,7 @@ import Skills from './components/Skills';
 import Experience from './components/Experience';
 import Projects from './components/Projects';
 import Ecosystem from './components/Ecosystem';
+import MonitoringDashboard from './components/monitoring';
 import Education from './components/Education';
 import Goals from './components/Goals';
 import Contact from './components/Contact';
@@ -63,6 +64,7 @@ export default function App() {
         <Experience />
         <Projects />
         <Ecosystem />
+        <MonitoringDashboard />
         <Education />
         <Goals />
         <Contact />
