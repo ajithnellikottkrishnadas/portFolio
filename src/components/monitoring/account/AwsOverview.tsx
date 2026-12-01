@@ -1,7 +1,12 @@
 import { AWS_ACCOUNT_DATA } from '../services/dataFetching';
+import { useAccountData } from '../hooks/useLiveData';
+import LiveBadge from '../shared/LiveBadge';
 
 export default function AwsOverview() {
-  const { daysLeft, estimatedCharges, budget, remaining, percentUsed } = AWS_ACCOUNT_DATA;
+  const live = useAccountData();
+  // Each card uses the live value when the backend returned it, otherwise the sample value.
+  const daysLeft = live?.certificate?.daysLeft ?? AWS_ACCOUNT_DATA.daysLeft;
+  const { estimatedCharges, budget, remaining, percentUsed } = live?.budget ?? AWS_ACCOUNT_DATA;
 
   const certStatus = daysLeft < 30 ? 'bad' : daysLeft < 60 ? 'warn' : 'ok';
   const certStatusColor = { ok: 'text-emerald-400', warn: 'text-amber-400', bad: 'text-rose-400' }[certStatus];
@@ -9,7 +14,10 @@ export default function AwsOverview() {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-3xl font-bold text-white">AWS Account Overview</h2>
+      <div className="flex items-center gap-3">
+        <h2 className="text-3xl font-bold text-white">AWS Account Overview</h2>
+        <LiveBadge live={live?.certificate != null || live?.budget != null} />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Certificate Card */}
@@ -35,7 +43,11 @@ export default function AwsOverview() {
               />
             </div>
             <p className="text-xs text-white/60">
-              Expires: {new Date(Date.now() + daysLeft * 24 * 60 * 60000).toLocaleDateString()}
+              Expires:{' '}
+              {(live?.certificate
+                ? new Date(live.certificate.expiresAt)
+                : new Date(Date.now() + daysLeft * 24 * 60 * 60000)
+              ).toLocaleDateString()}
             </p>
           </div>
         </div>

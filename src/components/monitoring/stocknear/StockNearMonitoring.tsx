@@ -1,21 +1,55 @@
 import { useState } from 'react';
 import TimeRangeSelector from '../shared/TimeRangeSelector';
 import MetricCard, { MetricData } from '../shared/MetricCard';
+import ClusterPanel from '../shared/ClusterPanel';
+import LiveBadge from '../shared/LiveBadge';
 import { useMonitoring } from '../hooks/useMonitoring';
+import { useSiteData } from '../hooks/useLiveData';
+import type { ClusterInfo } from '../services/monitoringApi';
 import { STOCKNEAR_TRAFFIC, STOCKNEAR_LATENCY, STOCKNEAR_CPU, STOCKNEAR_MEMORY, STOCKNEAR_ERRORS, STOCKNEAR_HEALTHY } from '../services/dataFetching';
+
+/** Shown until the STOCKNEAR_ values are added to the Lambda function. */
+const SAMPLE_METRICS: Record<string, MetricData> = {
+  traffic: STOCKNEAR_TRAFFIC,
+  latency: STOCKNEAR_LATENCY,
+  cpu: STOCKNEAR_CPU,
+  memory: STOCKNEAR_MEMORY,
+  errors: STOCKNEAR_ERRORS,
+  healthy: STOCKNEAR_HEALTHY,
+};
+
+const SAMPLE_CLUSTER: ClusterInfo = {
+  name: 'SN-ECS01',
+  region: 'ap-south-1',
+  service: {
+    name: 'SN-SVC01',
+    status: 'ACTIVE',
+    desired: 2,
+    running: 2,
+    pending: 0,
+    azs: { 'ap-south-1a': 1, 'ap-south-1b': 1 },
+    scaling: { enabled: false },
+  },
+};
+
+const EMPTY_METRIC: MetricData = {
+  metricName: '',
+  metricType: '',
+  unit: '',
+  dataPoints: [],
+  stats: { min: 0, max: 0, avg: 0, sum: 0 },
+};
 
 export default function StockNearMonitoring() {
   const { interval, setInterval } = useMonitoring();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const live = useSiteData('stocknear', interval);
 
-  const metrics: Record<string, MetricData> = {
-    traffic: STOCKNEAR_TRAFFIC,
-    latency: STOCKNEAR_LATENCY,
-    cpu: STOCKNEAR_CPU,
-    memory: STOCKNEAR_MEMORY,
-    errors: STOCKNEAR_ERRORS,
-    healthy: STOCKNEAR_HEALTHY,
-  };
+  const source = live ? live.metrics : SAMPLE_METRICS;
+  const metric = (key: string): MetricData => source[key] ?? EMPTY_METRIC;
+  const cluster = live ? live.cluster : SAMPLE_CLUSTER;
+  const running = cluster.service.running;
+  const taskWord = running === 1 ? 'task' : 'tasks';
 
   const toggleCollapse = (key: string) => {
     setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -25,7 +59,10 @@ export default function StockNearMonitoring() {
     <section className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-3xl font-bold text-white">StockNear</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-3xl font-bold text-white">StockNear</h2>
+            <LiveBadge live={live !== null} />
+          </div>
           <p className="font-mono text-xs text-white/60 mt-1">api.stocknear.com</p>
         </div>
         <TimeRangeSelector selected={interval} onSelect={setInterval} />
@@ -45,51 +82,7 @@ export default function StockNearMonitoring() {
             <span className="text-xs text-white/60">{collapsed['cluster'] ? 'Show' : 'Hide'}</span>
           </button>
 
-          {!collapsed['cluster'] && (
-            <div className="rounded-lg border border-white/10 bg-white/5 p-4 space-y-3">
-              {/* Cluster Info */}
-              <div>
-                <p className="text-xs text-white/60 uppercase tracking-wide mb-2">Cluster</p>
-                <div className="grid gap-2 sm:grid-cols-3 text-sm">
-                  <div>
-                    <span className="text-white/60">Name:</span>
-                    <p className="font-mono text-white">SN-ECS01</p>
-                  </div>
-                  <div>
-                    <span className="text-white/60">Region:</span>
-                    <p className="font-mono text-white">ap-south-1</p>
-                  </div>
-                  <div>
-                    <span className="text-white/60">Status:</span>
-                    <p className="font-semibold text-emerald-400">Active</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Service Info */}
-              <div>
-                <p className="text-xs text-white/60 uppercase tracking-wide mb-2">Service</p>
-                <div className="grid gap-2 sm:grid-cols-4 text-sm">
-                  <div>
-                    <span className="text-white/60">Name:</span>
-                    <p className="font-mono text-white">SN-SVC01</p>
-                  </div>
-                  <div>
-                    <span className="text-white/60">Tasks:</span>
-                    <p className="font-semibold text-emerald-400">2/2 Running</p>
-                  </div>
-                  <div>
-                    <span className="text-white/60">AZ 1a:</span>
-                    <p className="font-mono text-white">1 task</p>
-                  </div>
-                  <div>
-                    <span className="text-white/60">AZ 1b:</span>
-                    <p className="font-mono text-white">1 task</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {!collapsed['cluster'] && <ClusterPanel cluster={cluster} />}
         </div>
 
         {/* CAPACITY */}
@@ -108,12 +101,16 @@ export default function StockNearMonitoring() {
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <MetricCard metric={metrics.cpu} title="CPU Utilization" color="#10b981" chartType="area" />
-                  <p className="text-xs text-white/50 mt-2">Average CPU usage across all 2 running tasks in SN-SVC01</p>
+                  <MetricCard metric={metric('cpu')} title="CPU Utilization" color="#10b981" chartType="area" />
+                  <p className="text-xs text-white/50 mt-2">
+                    Average CPU usage across the {running} running {taskWord} in {cluster.service.name}
+                  </p>
                 </div>
                 <div>
-                  <MetricCard metric={metrics.memory} title="Memory Utilization" color="#8b5cf6" chartType="area" />
-                  <p className="text-xs text-white/50 mt-2">Total memory used by all 2 running tasks combined</p>
+                  <MetricCard metric={metric('memory')} title="Memory Utilization" color="#8b5cf6" chartType="area" />
+                  <p className="text-xs text-white/50 mt-2">
+                    Average memory usage across the {running} running {taskWord}
+                  </p>
                 </div>
               </div>
             </div>
@@ -136,11 +133,11 @@ export default function StockNearMonitoring() {
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <MetricCard metric={metrics.traffic} title="Requests" color="#38bdf8" chartType="area" />
-                  <p className="text-xs text-white/50 mt-2">Total API requests received per minute</p>
+                  <MetricCard metric={metric('traffic')} title="Requests" color="#38bdf8" chartType="area" />
+                  <p className="text-xs text-white/50 mt-2">API requests received, per chart point</p>
                 </div>
                 <div>
-                  <MetricCard metric={metrics.latency} title="Latency" color="#f59e0b" chartType="line" />
+                  <MetricCard metric={metric('latency')} title="Latency" color="#f59e0b" chartType="line" />
                   <p className="text-xs text-white/50 mt-2">Average response time from API to clients (milliseconds)</p>
                 </div>
               </div>
