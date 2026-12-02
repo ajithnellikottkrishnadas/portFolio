@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANP-IN infrastructure, detailed with live monitoring</title>
+<style>
+  :root { --bg:#0b1020; --panel:#111a2e; --ink:#e6edf7; --muted:#9fb0c8; --line:#2a3852; --sky:#38bdf8; --violet:#a78bfa; --green:#4ade80; --amber:#fcd34d; --rose:#fb7185; --slate:#94a3b8; --lam:#f472b6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", Inter, Arial, sans-serif; }
+  .wrap { max-width: 1720px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 32px 0 10px; color: var(--sky); letter-spacing: .02em; }
+  .lede { color: var(--muted); margin: 0 0 16px; max-width: 115ch; }
+  .canvas { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #0d1528; }
+  svg { display: block; min-width: 1680px; width: 1680px; height: auto; }
+  .t { font-size: 12px; fill: var(--ink); }
+  .ts { font-size: 11px; fill: var(--muted); }
+  .th { font-size: 13px; font-weight: 700; fill: #fff; }
+  .lab { font-size: 11px; fill: var(--sky); }
+  .lab-g { font-size: 11px; fill: var(--green); }
+  .lab-a { font-size: 11px; fill: var(--amber); }
+  .lab-m { font-size: 11px; fill: var(--lam); }
+  .cloud { fill: rgba(56,189,248,.03); stroke: rgba(56,189,248,.55); stroke-width: 1.6; }
+  .vpc { fill: rgba(74,222,128,.04); stroke: rgba(74,222,128,.7); stroke-width: 1.6; stroke-dasharray: 7 5; }
+  .az { fill: rgba(255,255,255,.015); stroke: rgba(148,163,255,.4); stroke-dasharray: 3 3; }
+  .pub { fill: rgba(74,222,128,.10); stroke: rgba(74,222,128,.55); }
+  .prv { fill: rgba(56,189,248,.09); stroke: rgba(56,189,248,.5); }
+  .out { fill: rgba(148,163,184,.04); stroke: rgba(148,163,184,.5); stroke-dasharray: 5 4; }
+  .sec { fill: rgba(252,211,77,.06); stroke: rgba(252,211,77,.8); stroke-dasharray: 5 3; }
+  .mon { fill: rgba(244,114,182,.06); stroke: rgba(244,114,182,.7); stroke-dasharray: 5 3; }
+  .svc { fill: #1d2b47; stroke: var(--sky); }
+  .ecs { fill: #2a2140; stroke: var(--violet); }
+  .net { fill: #14322a; stroke: var(--green); }
+  .sec-box { fill: #33290f; stroke: var(--amber); }
+  .iam { fill: #2e1c2a; stroke: var(--rose); }
+  .lam-box { fill: #3a1f35; stroke: var(--lam); }
+  .ext { fill: #1b2230; stroke: var(--slate); }
+  .arr { fill: none; stroke: #cbd5e1; stroke-width: 1.5; }
+  .arr-d { fill: none; stroke: #cbd5e1; stroke-width: 1.4; stroke-dasharray: 5 4; }
+  .arr-g { fill: none; stroke: var(--green); stroke-width: 1.6; }
+  .arr-m { fill: none; stroke: var(--lam); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--sky); font-weight: 600; background: #0f1a30; }
+  code { font-family: Consolas, "JetBrains Mono", monospace; font-size: 12px; color: #c7d2fe; overflow-wrap: anywhere; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .legend span { display: inline-block; margin-right: 16px; font-size: 12px; color: var(--muted); }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .flag { color: var(--lam); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ANP-IN infrastructure: detailed diagram, with live monitoring</h1>
+  <p class="lede">Every resource in the production setup, plus the <span class="flag">monitoring path</span>: the dashboard in the visitor's browser calls an AWS Lambda Function URL, and the Lambda reads CloudWatch, ECS, ACM and Budgets to answer. Scroll the diagram sideways on small screens. Replace <code>&lt;account-id&gt;</code> with your 12-digit AWS account ID. Names marked <span class="flag">*</span> are suggested, following your <code>ANP-IN-</code> convention — confirm the real ones in the console; only the Function URL host comes from the site code.</p>
+
+  <div class="legend">
+    <span><i class="sw" style="background:#475569"></i>Outside AWS</span>
+    <span><i class="sw" style="background:#38bdf8"></i>Regional service</span>
+    <span><i class="sw" style="background:#a78bfa"></i>Compute (ECS)</span>
+    <span><i class="sw" style="background:#4ade80"></i>Network</span>
+    <span><i class="sw" style="background:#fcd34d"></i>Security group</span>
+    <span><i class="sw" style="background:#fb7185"></i>Identity (IAM)</span>
+    <span><i class="sw" style="background:#f472b6"></i>Monitoring (Lambda)</span>
+    <span>Solid: traffic · dashed: control, validation, monitoring or optional path</span>
+  </div>
+
+  <div class="canvas">
+  <svg viewBox="0 0 1680 1320" role="img" aria-labelledby="dt dd">
+    <title id="dt">ANP-IN infrastructure, detailed, with live monitoring</title>
+    <desc id="dd">Visitor, GoDaddy and GitHub outside AWS. Inside the AWS Cloud in ap-south-1: Route 53, ACM, IAM, ECR. Inside the VPC 10.0.0.0/16: internet gateway, internet-facing load balancer with its security group, target group, two availability zones each with a public and a private subnet, the NAT gateway in zone a, and two ECS Fargate tasks with their security group. ECS cluster, CloudWatch logs and a budget below. A monitoring band shows the Lambda Function URL that the browser dashboard calls, and the CloudWatch metrics, ECS, ACM and Budgets sources the Lambda reads.</desc>
+    <defs>
+      <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#cbd5e1"/></marker>
+      <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4ade80"/></marker>
+      <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f472b6"/></marker>
+    </defs>
+
+    <!-- OUTSIDE AWS -->
+    <rect x="24" y="50" width="272" height="620" rx="14" class="out"/>
+    <text x="36" y="72" class="th">Outside AWS</text>
+
+    <rect x="40" y="90" width="240" height="104" rx="8" class="ext"/>
+    <text x="54" y="112" class="th">Visitor (browser)</text>
+    <text x="54" y="130" class="ts">Opens https://www.ajithnellikott.in</text>
+    <text x="54" y="146" class="ts">DNS 53 → Route 53 · HTTPS 443 → ALB</text>
+    <text x="54" y="164" class="lab-m">Monitoring dashboard (React, desktop only)</text>
+    <text x="54" y="180" class="lab-m">fetches the Lambda Function URL, every 60 s</text>
+
+    <rect x="40" y="224" width="240" height="64" rx="8" class="ext"/>
+    <text x="54" y="246" class="th">GoDaddy (registrar)</text>
+    <text x="54" y="264" class="ts">Nameservers = 4 Route 53 NS values</text>
+    <text x="54" y="280" class="ts">Domain registration stays here</text>
+
+    <rect x="40" y="316" width="240" height="64" rx="8" class="ext"/>
+    <text x="54" y="338" class="th">GitHub repo</text>
+    <text x="54" y="356" class="ts">ajithnellikottkrishnadas/portFolio</text>
+    <text x="54" y="372" class="ts">Push to main starts deploy.yml</text>
+
+    <rect x="40" y="408" width="240" height="180" rx="8" class="ext"/>
+    <text x="54" y="430" class="th">GitHub Actions (deploy job)</text>
+    <text x="54" y="450" class="ts">1. OIDC token, audience sts.amazonaws.com</text>
+    <text x="54" y="468" class="ts">2. Assume ANP-IN-GHDEPLOY01 (temporary)</text>
+    <text x="54" y="486" class="ts">3. docker push image:&lt;commit-sha&gt; → ECR</text>
+    <text x="54" y="504" class="ts">4. RegisterTaskDefinition + UpdateService</text>
+    <text x="54" y="522" class="ts">5. Wait for service stability (HTTPS 443)</text>
+    <text x="54" y="548" class="lab">Secret: AWS_ROLE_ARN</text>
+    <text x="54" y="564" class="lab">Vars: AWS_REGION, ECR_REPOSITORY, ECS_*</text>
+
+    <!-- AWS CLOUD -->
+    <rect x="320" y="30" width="1336" height="1260" rx="14" class="cloud"/>
+    <text x="340" y="56" class="th" style="font-size:14px">AWS Cloud · ap-south-1 (Mumbai) · account &lt;account-id&gt;</text>
+
+    <!-- Regional services -->
+    <rect x="340" y="80" width="300" height="130" rx="8" class="svc"/>
+    <text x="354" y="102" class="th">Route 53 hosted zone</text>
+    <text x="354" y="120" class="ts">ajithnellikott.in (public)</text>
+    <text x="354" y="136" class="ts">A alias @ → ANP-IN-ALB01 (ap-south-1)</text>
+    <text x="354" y="152" class="ts">A alias www → ANP-IN-ALB01</text>
+    <text x="354" y="168" class="ts">NS ×4 · SOA · ACM validation CNAMEs</text>
+    <text x="354" y="190" class="ts">Evaluate target health: yes · simple routing</text>
+
+    <rect x="660" y="80" width="280" height="130" rx="8" class="svc"/>
+    <text x="674" y="102" class="th">ACM certificate</text>
+    <text x="674" y="120" class="ts">ajithnellikott.in + www.ajithnellikott.in</text>
+    <text x="674" y="136" class="ts">RSA 2048 · DNS validation · Issued</text>
+    <text x="674" y="152" class="ts">Export: disabled (public cert)</text>
+    <text x="674" y="168" class="ts">On ALB HTTPS:443 · read by Lambda</text>
+    <text x="674" y="190" class="ts">Renews automatically while CNAME exists</text>
+
+    <rect x="960" y="80" width="330" height="130" rx="8" class="iam"/>
+    <text x="974" y="102" class="th">IAM</text>
+    <text x="974" y="120" class="ts">OIDC provider token.actions.githubusercontent.com</text>
+    <text x="974" y="136" class="ts">ANP-IN-GHDEPLOY01: trust aud sts.amazonaws.com,</text>
+    <text x="974" y="152" class="ts">sub repo:…/portFolio:ref:refs/heads/main</text>
+    <text x="974" y="168" class="ts">ANP-IN-EXECROLE01 (ECS tasks) · ecs-tasks trust</text>
+    <text x="974" y="190" class="lab-m">ANP-IN-MONROLE01 * (Lambda) · lambda trust</text>
+
+    <rect x="1310" y="80" width="330" height="130" rx="8" class="svc"/>
+    <text x="1324" y="102" class="th">ECR repository anp-in-ecr01</text>
+    <text x="1324" y="120" class="ts">Private · tags IMMUTABLE · scan on push</text>
+    <text x="1324" y="136" class="ts">Encryption AES-256 · lifecycle: keep last 10</text>
+    <text x="1324" y="152" class="ts">Pull by ECS task via NAT (HTTPS 443)</text>
+    <text x="1324" y="168" class="ts">Push only by ANP-IN-GHDEPLOY01</text>
+    <text x="1324" y="190" class="ts">Budget ANP-IN-BUDGET01 · $100 / month</text>
+
+    <!-- VPC -->
+    <rect x="340" y="236" width="1220" height="740" rx="10" class="vpc"/>
+    <text x="356" y="260" class="th" style="fill:#86efac">VPC ANP-IN-VPC01 · 10.0.0.0/16 · DNS hostnames and resolution on</text>
+
+    <rect x="700" y="276" width="200" height="50" rx="8" class="net"/>
+    <text x="714" y="296" class="th">ANP-IN-IGW01</text>
+    <text x="714" y="312" class="ts">Internet gateway, attached to VPC</text>
+
+    <!-- ALB and its security group -->
+    <rect x="600" y="346" width="420" height="118" rx="10" class="sec"/>
+    <text x="612" y="364" class="lab-a">SG ANP-IN-ALBSG01 · attached to ALB</text>
+    <rect x="620" y="374" width="380" height="54" rx="8" class="net"/>
+    <text x="634" y="392" class="th">ANP-IN-ALB01 · Application Load Balancer</text>
+    <text x="634" y="408" class="ts">Internet-facing · IPv4 · subnets SUBPUB01 + SUBPUB02</text>
+    <text x="634" y="422" class="ts">HTTP:80 → 301 redirect to HTTPS:443 · HTTPS:443 → TG</text>
+    <text x="612" y="450" class="lab-a">Inbound: TCP 80 and TCP 443 from 0.0.0.0/0 · Outbound: all (default)</text>
+
+    <!-- Target group -->
+    <rect x="620" y="478" width="380" height="54" rx="8" class="net"/>
+    <text x="634" y="496" class="th">ANP-IN-TG01 · Target group</text>
+    <text x="634" y="512" class="ts">Target type IP · HTTP 8080 · targets = ECS task IPs</text>
+    <text x="634" y="526" class="ts">Health /health · success 200 · 15 s / 5 s · 2 healthy / 2 unhealthy</text>
+
+    <!-- Availability zone A -->
+    <rect x="360" y="560" width="560" height="350" rx="10" class="az"/>
+    <text x="372" y="580" class="th" style="font-size:12px">Availability zone ap-south-1a</text>
+    <rect x="380" y="590" width="520" height="118" rx="8" class="pub"/>
+    <text x="394" y="608" class="th">ANP-IN-SUBPUB01 · public · 10.0.0.0/20*</text>
+    <text x="394" y="624" class="ts">Route table ANP-IN-RTPUB01: 0.0.0.0/0 → ANP-IN-IGW01</text>
+    <text x="394" y="640" class="ts">ALB node in zone a (ANP-IN-ALB01)</text>
+    <rect x="640" y="652" width="240" height="48" rx="6" class="net"/>
+    <text x="652" y="670" class="th">ANP-IN-NAT01 · NAT gateway</text>
+    <text x="652" y="686" class="ts">Elastic IP ANP-IN-EIP01 · zonal</text>
+
+    <rect x="380" y="716" width="520" height="184" rx="8" class="prv"/>
+    <text x="394" y="734" class="th">ANP-IN-SUBPRV01 · private · 10.0.32.0/20*</text>
+    <text x="394" y="750" class="ts">Route table ANP-IN-RTPRV01: 0.0.0.0/0 → ANP-IN-NAT01</text>
+    <rect x="420" y="764" width="440" height="110" rx="8" class="ecs"/>
+    <text x="434" y="784" class="th">ECS task 1 · ANP-IN-SVC01 (Fargate)</text>
+    <text x="434" y="802" class="ts">Container ANP-IN-WEB01 · nginx · port 8080</text>
+    <text x="434" y="818" class="ts">ENI in SUBPRV01 · private IP · no public IP</text>
+    <text x="434" y="834" class="ts">0.25 vCPU · 0.5 GB · SG ANP-IN-ECSSG01</text>
+    <text x="434" y="850" class="ts">Logs to /ecs/ANP-IN-WEB01 · stream ecs/ANP-IN-WEB01/&lt;id&gt;</text>
+
+    <!-- Availability zone B -->
+    <rect x="980" y="560" width="560" height="350" rx="10" class="az"/>
+    <text x="992" y="580" class="th" style="font-size:12px">Availability zone ap-south-1b</text>
+    <rect x="1000" y="590" width="520" height="118" rx="8" class="pub"/>
+    <text x="1014" y="608" class="th">ANP-IN-SUBPUB02 · public · 10.0.16.0/20*</text>
+    <text x="1014" y="624" class="ts">Route table ANP-IN-RTPUB01 (same as zone a)</text>
+    <text x="1014" y="640" class="ts">ALB node in zone b (ANP-IN-ALB01)</text>
+    <text x="1014" y="686" class="ts">No NAT here (NAT is in zone a only)</text>
+
+    <rect x="1000" y="716" width="520" height="184" rx="8" class="prv"/>
+    <text x="1014" y="734" class="th">ANP-IN-SUBPRV02 · private · 10.0.48.0/20*</text>
+    <text x="1014" y="750" class="ts">Route table ANP-IN-RTPRV01 (same NAT route)</text>
+    <rect x="1040" y="764" width="440" height="110" rx="8" class="ecs"/>
+    <text x="1054" y="784" class="th">ECS task 2 · ANP-IN-SVC01 (Fargate)</text>
+    <text x="1054" y="802" class="ts">Container ANP-IN-WEB01 · nginx · port 8080</text>
+    <text x="1054" y="818" class="ts">ENI in SUBPRV02 · private IP · no public IP</text>
+    <text x="1054" y="834" class="ts">0.25 vCPU · 0.5 GB · SG ANP-IN-ECSSG01</text>
+    <text x="1054" y="850" class="ts">Logs to /ecs/ANP-IN-WEB01 · stream ecs/ANP-IN-WEB01/&lt;id&gt;</text>
+
+    <!-- Security group for ECS tasks -->
+    <rect x="410" y="906" width="1050" height="32" rx="8" class="sec-box"/>
+    <text x="424" y="926" class="lab-a" style="font-size:12px">SG ANP-IN-ECSSG01 · Inbound: TCP 8080 from security group ANP-IN-ALBSG01 only (no CIDR) · Outbound: all (default)</text>
+
+    <!-- ECS control plane and logs -->
+    <rect x="340" y="990" width="820" height="88" rx="8" class="svc"/>
+    <text x="354" y="1012" class="th">ECS cluster ANP-IN-ECS01 (Fargate) · service ANP-IN-SVC01</text>
+    <text x="354" y="1030" class="ts">Desired 2 tasks · rolling update · circuit breaker with rollback · no public IP</text>
+    <text x="354" y="1046" class="ts">Task definition ANP-IN-TASK01: awsvpc, 0.25 vCPU / 0.5 GB, container ANP-IN-WEB01:8080</text>
+    <text x="354" y="1062" class="ts">Execution role ANP-IN-EXECROLE01 · image anp-in-ecr01:&lt;commit-sha&gt;</text>
+
+    <rect x="1180" y="990" width="380" height="88" rx="8" class="svc"/>
+    <text x="1194" y="1012" class="th">CloudWatch</text>
+    <text x="1194" y="1030" class="ts">Logs /ecs/ANP-IN-WEB01 · retention 1 month</text>
+    <text x="1194" y="1046" class="ts">Metrics: ALB, ECS/ContainerInsights, NAT</text>
+    <text x="1194" y="1062" class="ts">Read by the monitoring Lambda (GetMetricData)</text>
+
+    <!-- MONITORING BAND -->
+    <rect x="340" y="1098" width="1300" height="172" rx="10" class="mon"/>
+    <text x="356" y="1120" class="lab-m" style="font-size:13px; font-weight:700">Live monitoring path (dashboard → Lambda → AWS APIs)</text>
+
+    <!-- Lambda -->
+    <rect x="360" y="1134" width="430" height="120" rx="8" class="lam-box"/>
+    <text x="374" y="1156" class="th">Lambda ANP-IN-MONFN01 *</text>
+    <text x="374" y="1174" class="ts">Function URL: ios6czxikkrlsqshzq4bto4di40mblsn</text>
+    <text x="374" y="1190" class="ts">.lambda-url.ap-south-1.on.aws · HTTPS 443</text>
+    <text x="374" y="1206" class="ts">Auth NONE · CORS: allow https://www.ajithnellikott.in</text>
+    <text x="374" y="1222" class="ts">Query: ?site=portfolio|stocknear|account &amp;range=24H</text>
+    <text x="374" y="1238" class="ts">Role ANP-IN-MONROLE01 * · logs /aws/lambda/ANP-IN-MONFN01 *</text>
+
+    <!-- What it reads -->
+    <rect x="820" y="1134" width="400" height="120" rx="8" class="svc"/>
+    <text x="834" y="1156" class="th">What the Lambda reads</text>
+    <text x="834" y="1174" class="ts">CloudWatch GetMetricData — ALB (RequestCount,</text>
+    <text x="834" y="1190" class="ts">TargetResponseTime, 5XX, HealthyHostCount), ECS CPU/Mem, NAT</text>
+    <text x="834" y="1206" class="ts">ECS DescribeServices / DescribeTasks → cluster card</text>
+    <text x="834" y="1222" class="ts">ACM DescribeCertificate → days left</text>
+    <text x="834" y="1238" class="ts">Budgets DescribeBudget → spend vs $100</text>
+
+    <!-- Response -->
+    <rect x="1250" y="1134" width="370" height="120" rx="8" class="lam-box"/>
+    <text x="1264" y="1156" class="th">JSON response → browser</text>
+    <text x="1264" y="1174" class="ts">site: { metrics: traffic, latency, cpu, memory,</text>
+    <text x="1264" y="1190" class="ts">errors, healthy, nat · cluster: name, tasks, AZs }</text>
+    <text x="1264" y="1206" class="ts">account: { certificate: daysLeft · budget: spend }</text>
+    <text x="1264" y="1222" class="ts">Cached ~60 s · localhost falls back to sample data</text>
+    <text x="1264" y="1238" class="ts">stocknear disabled until its backend is added</text>
+
+    <!-- CONNECTIONS -->
+    <!-- Visitor → Route 53 (DNS 53) -->
+    <path d="M280 129 H340" class="arr" marker-end="url(#a)"/>
+    <text x="284" y="124" class="lab">DNS 53</text>
+    <!-- GoDaddy → Route 53 (NS delegation) -->
+    <path d="M280 256 H320 V150 H340" class="arr-d" marker-end="url(#a)"/>
+    <text x="286" y="250" class="lab">NS delegation</text>
+    <!-- Route 53 → ALB (alias) -->
+    <path d="M490 210 V405 H620" class="arr" marker-end="url(#a)"/>
+    <text x="496" y="300" class="lab">A alias → ALB</text>
+    <!-- ACM → ALB (certificate) -->
+    <path d="M800 210 V374" class="arr-d" marker-end="url(#a)"/>
+    <text x="806" y="300" class="lab-g">TLS cert on HTTPS:443</text>
+    <!-- Visitor HTTPS to ALB via IGW -->
+    <text x="46" y="206" class="ts" style="fill:#86efac">HTTPS 443 → IGW → ALB</text>
+    <!-- IGW → ALB -->
+    <path d="M800 326 V374" class="arr-g" marker-end="url(#g)"/>
+    <!-- ALB → TG -->
+    <path d="M800 428 V478" class="arr" marker-end="url(#a)"/>
+    <text x="808" y="458" class="lab">forward HTTPS:443 → TG</text>
+    <!-- TG → AZ a and AZ b -->
+    <path d="M700 532 V560" class="arr" marker-end="url(#a)"/>
+    <path d="M900 532 V560" class="arr" marker-end="url(#a)"/>
+    <text x="906" y="552" class="lab">HTTP 8080 to task IPs</text>
+    <!-- NAT → IGW (0.0.0.0/0, outbound) -->
+    <path d="M640 676 H590 V301 H700" class="arr-g" marker-end="url(#g)"/>
+    <text x="596" y="650" class="lab-g" style="font-size:10px">outbound 0.0.0.0/0</text>
+    <!-- ECS task 1 → NAT (outbound 443) -->
+    <path d="M760 764 V700" class="arr-g" marker-end="url(#g)"/>
+    <text x="766" y="740" class="lab-g" style="font-size:10px">443 out</text>
+    <!-- ECS task 2 → NAT (outbound via zone a) -->
+    <path d="M1100 764 V720 H880 V700" class="arr-d" marker-end="url(#g)"/>
+    <!-- ECS → CloudWatch logs -->
+    <path d="M1300 874 V990" class="arr-d" marker-end="url(#a)"/>
+    <text x="1306" y="934" class="lab">logs 443</text>
+    <!-- GitHub Actions → AWS (OIDC) -->
+    <path d="M280 468 H320" class="arr" marker-end="url(#a)"/>
+    <text x="284" y="462" class="lab" style="font-size:10px">OIDC → STS</text>
+    <!-- GitHub → Actions -->
+    <path d="M160 380 V408" class="arr" marker-end="url(#a)"/>
+    <text x="168" y="400" class="ts">push main</text>
+
+    <!-- MONITORING CONNECTIONS -->
+    <!-- Browser monitoring dashboard → Lambda Function URL (down the left gutter) -->
+    <path d="M160 194 H16 V1194 H360" class="arr-m" marker-end="url(#m)"/>
+    <text x="24" y="1186" class="lab-m">GET …lambda-url… ?site= · HTTPS 443 · every 60 s (CORS: live origin only)</text>
+    <!-- Lambda → CloudWatch (metrics) -->
+    <path d="M700 1134 V1082 H1300 V1078" class="arr-m" marker-end="url(#m)"/>
+    <text x="1040" y="1098" class="lab-m">GetMetricData · DescribeServices · DescribeCertificate · DescribeBudget (443)</text>
+    <!-- Lambda → response → browser (dashed up gutter on the right not needed; label only) -->
+    <path d="M1220 1194 H1250" class="arr-m" marker-end="url(#m)"/>
+  </svg>
+  </div>
+  <p class="note">* Subnet CIDRs are the wizard's usual defaults for a /16 split into four /20 blocks. <span class="flag">Monitoring names marked * (ANP-IN-MONFN01, ANP-IN-MONROLE01, ANP-IN-MON-POLICY01, the log group) follow your convention</span> — only the Function URL host is taken from the site code (<code>src/components/monitoring/services/monitoringApi.ts</code>). Confirm the actual function, role and log-group names in the Lambda console.</p>
+
+  <h2>Live monitoring (Lambda) — the new part</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Setting</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Function</td><td>Name *</td><td><code>ANP-IN-MONFN01</code> (confirm in console)</td></tr>
+      <tr><td>Function</td><td>Invoke</td><td>Lambda <strong>Function URL</strong> (not API Gateway) · <code>https://ios6czxikkrlsqshzq4bto4di40mblsn.lambda-url.ap-south-1.on.aws/</code></td></tr>
+      <tr><td>Function URL</td><td>Auth / CORS</td><td>Auth type <code>NONE</code> · CORS allowed origin <code>https://www.ajithnellikott.in</code> (localhost is not allowed, so local pages fall back to sample data)</td></tr>
+      <tr><td>Request</td><td>Query string</td><td><code>?site=portfolio&amp;range=24H</code>, <code>?site=stocknear</code> (disabled), <code>?site=account</code></td></tr>
+      <tr><td>Response — site</td><td>JSON</td><td><code>{ metrics: { traffic, latency, cpu, memory, errors, healthy, nat }, cluster: { name, service, running, azs } }</code></td></tr>
+      <tr><td>Response — account</td><td>JSON</td><td><code>{ certificate: { expiresAt, daysLeft }, budget: { estimatedCharges, budget, remaining, percentUsed } }</code></td></tr>
+      <tr><td>Caller</td><td>Who &amp; when</td><td>The React dashboard in the visitor's browser · desktop only (≥1024 px) · refreshes every 60 s · results cached ~60 s</td></tr>
+      <tr><td>Execution role *</td><td>Trust</td><td><code>ANP-IN-MONROLE01</code> · trusted by <code>lambda.amazonaws.com</code></td></tr>
+      <tr><td>Execution role *</td><td>Permissions (inline <code>ANP-IN-MON-POLICY01</code>)</td><td><code>cloudwatch:GetMetricData</code>; <code>ecs:DescribeServices</code>, <code>ecs:DescribeTasks</code>, <code>ecs:ListTasks</code>; <code>acm:DescribeCertificate</code>, <code>acm:ListCertificates</code>; <code>budgets:ViewBudget</code> (or <code>ce:GetCostAndUsage</code>); <code>logs:CreateLogStream</code>, <code>logs:PutLogEvents</code></td></tr>
+      <tr><td>Logs *</td><td>Group</td><td><code>/aws/lambda/ANP-IN-MONFN01</code></td></tr>
+      <tr><td>Reads from</td><td>Sources</td><td>CloudWatch metrics (ALB, ECS/ContainerInsights, NAT), ECS control plane, ACM, AWS Budgets — all over the AWS network, no VPC attachment needed</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Security groups and rules</h2>
+  <table>
+    <thead><tr><th>Security group</th><th>Attached to</th><th>Direction</th><th>Protocol and port</th><th>Source or destination</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><code>ANP-IN-ALBSG01</code></td><td>ANP-IN-ALB01 (load balancer)</td><td>Inbound</td><td>TCP 80</td><td><code>0.0.0.0/0</code></td><td>Accept HTTP so it can redirect to HTTPS</td></tr>
+      <tr><td><code>ANP-IN-ALBSG01</code></td><td>ANP-IN-ALB01</td><td>Inbound</td><td>TCP 443</td><td><code>0.0.0.0/0</code></td><td>Accept HTTPS visitors</td></tr>
+      <tr><td><code>ANP-IN-ALBSG01</code></td><td>ANP-IN-ALB01</td><td>Outbound</td><td>All (default)</td><td><code>0.0.0.0/0</code></td><td>Reach target IPs on 8080 in the private subnets</td></tr>
+      <tr><td><code>ANP-IN-ECSSG01</code></td><td>ECS tasks (ANP-IN-SVC01)</td><td>Inbound</td><td>TCP 8080</td><td>Security group <code>ANP-IN-ALBSG01</code></td><td>Only the load balancer may reach nginx</td></tr>
+      <tr><td><code>ANP-IN-ECSSG01</code></td><td>ECS tasks</td><td>Outbound</td><td>All (default)</td><td><code>0.0.0.0/0</code> via NAT</td><td>Pull image from ECR, send logs, call AWS APIs</td></tr>
+      <tr><td class="flag">Lambda (no SG)</td><td>ANP-IN-MONFN01 *</td><td>—</td><td>HTTPS 443 out</td><td>AWS APIs (CloudWatch, ECS, ACM, Budgets)</td><td>Not in the VPC — it uses IAM, not a security group</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Routing</h2>
+  <table>
+    <thead><tr><th>Route table</th><th>Associated subnets</th><th>Routes</th></tr></thead>
+    <tbody>
+      <tr><td><code>ANP-IN-RTPUB01</code></td><td><code>ANP-IN-SUBPUB01</code>, <code>ANP-IN-SUBPUB02</code></td><td><code>10.0.0.0/16</code> → local · <code>0.0.0.0/0</code> → <code>ANP-IN-IGW01</code></td></tr>
+      <tr><td><code>ANP-IN-RTPRV01</code></td><td><code>ANP-IN-SUBPRV01</code>, <code>ANP-IN-SUBPRV02</code></td><td><code>10.0.0.0/16</code> → local · <code>0.0.0.0/0</code> → <code>ANP-IN-NAT01</code></td></tr>
+      <tr><td><code>ANP-IN-RTMAIN01</code> (main)</td><td>None</td><td><code>10.0.0.0/16</code> → local only</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Network resources</h2>
+  <table>
+    <thead><tr><th>Resource</th><th>Name</th><th>Location and range</th><th>Settings</th></tr></thead>
+    <tbody>
+      <tr><td>VPC</td><td><code>ANP-IN-VPC01</code></td><td><code>10.0.0.0/16</code></td><td>Tenancy default · DNS hostnames and resolution on</td></tr>
+      <tr><td>Public subnet A</td><td><code>ANP-IN-SUBPUB01</code></td><td>ap-south-1a · <code>10.0.0.0/20</code>*</td><td>Auto-assign public IPv4 on (NAT and ALB node)</td></tr>
+      <tr><td>Public subnet B</td><td><code>ANP-IN-SUBPUB02</code></td><td>ap-south-1b · <code>10.0.16.0/20</code>*</td><td>ALB node only</td></tr>
+      <tr><td>Private subnet A</td><td><code>ANP-IN-SUBPRV01</code></td><td>ap-south-1a · <code>10.0.32.0/20</code>*</td><td>No public IPs · ECS task 1</td></tr>
+      <tr><td>Private subnet B</td><td><code>ANP-IN-SUBPRV02</code></td><td>ap-south-1b · <code>10.0.48.0/20</code>*</td><td>No public IPs · ECS task 2</td></tr>
+      <tr><td>Internet gateway</td><td><code>ANP-IN-IGW01</code></td><td>Attached to the VPC</td><td>Route target for the public route table</td></tr>
+      <tr><td>Elastic IP</td><td><code>ANP-IN-EIP01</code></td><td>Public IPv4 address</td><td>Assigned to the NAT gateway</td></tr>
+      <tr><td>NAT gateway</td><td><code>ANP-IN-NAT01</code></td><td>In <code>ANP-IN-SUBPUB01</code> (zone a only)</td><td>Public connectivity · uses <code>ANP-IN-EIP01</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>ECS service, task definition, registry and logs</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Setting</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Cluster <code>ANP-IN-ECS01</code></td><td>Capacity</td><td>AWS Fargate only</td></tr>
+      <tr><td>Service <code>ANP-IN-SVC01</code></td><td>Desired tasks</td><td>2 · rolling update · circuit breaker with rollback</td></tr>
+      <tr><td>Service <code>ANP-IN-SVC01</code></td><td>Networking</td><td>subnets <code>ANP-IN-SUBPRV01/02</code> · SG <code>ANP-IN-ECSSG01</code> · public IP off</td></tr>
+      <tr><td>Task definition <code>ANP-IN-TASK01</code></td><td>Compute</td><td>Fargate · awsvpc · 0.25 vCPU · 0.5 GB · exec role <code>ANP-IN-EXECROLE01</code></td></tr>
+      <tr><td>Container <code>ANP-IN-WEB01</code></td><td>Image / port</td><td><code>&lt;account-id&gt;.dkr.ecr.ap-south-1.amazonaws.com/anp-in-ecr01:&lt;commit-sha&gt;</code> · 8080</td></tr>
+      <tr><td>ECR <code>anp-in-ecr01</code></td><td>Settings</td><td>Private · immutable tags · scan on push · AES-256 · keep last 10</td></tr>
+      <tr><td>CloudWatch logs</td><td><code>/ecs/ANP-IN-WEB01</code></td><td>Retention 1 month (container output)</td></tr>
+      <tr><td>AWS Budget</td><td><code>ANP-IN-BUDGET01</code></td><td>Monthly cost budget of 100 USD with email alerts</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Traffic and ports, end to end</h2>
+  <table>
+    <thead><tr><th>Flow</th><th>From</th><th>To</th><th>Port and protocol</th><th>Allowed by</th></tr></thead>
+    <tbody>
+      <tr><td>Name lookup</td><td>Visitor</td><td>Route 53 nameservers</td><td>53 UDP and TCP</td><td>Public DNS</td></tr>
+      <tr><td>Website</td><td>Visitor</td><td><code>ANP-IN-ALB01</code> via <code>ANP-IN-IGW01</code></td><td>443 HTTPS (80 redirects)</td><td><code>ANP-IN-ALBSG01</code> from 0.0.0.0/0</td></tr>
+      <tr><td>LB to tasks</td><td><code>ANP-IN-ALB01</code> nodes</td><td>ECS tasks in SUBPRV01/02</td><td>8080 TCP (and <code>/health</code>)</td><td><code>ANP-IN-ECSSG01</code> from <code>ANP-IN-ALBSG01</code></td></tr>
+      <tr><td>Task to internet</td><td>ECS tasks</td><td>ECR, CloudWatch, AWS APIs</td><td>443 HTTPS, outbound</td><td><code>ANP-IN-RTPRV01</code> → NAT → IGW</td></tr>
+      <tr class="flag"><td>Monitoring fetch</td><td>Visitor's browser (dashboard)</td><td><code>ANP-IN-MONFN01</code> * Function URL</td><td>443 HTTPS, every 60 s</td><td>Function URL CORS: <code>https://www.ajithnellikott.in</code></td></tr>
+      <tr class="flag"><td>Monitoring read</td><td><code>ANP-IN-MONFN01</code> *</td><td>CloudWatch, ECS, ACM, Budgets</td><td>443 HTTPS</td><td>Role <code>ANP-IN-MONROLE01</code> * (<code>ANP-IN-MON-POLICY01</code>)</td></tr>
+      <tr><td>Deploy login</td><td>GitHub Actions</td><td>AWS STS</td><td>443 HTTPS</td><td>OIDC trust for <code>main</code> only</td></tr>
+      <tr><td>Image push</td><td>GitHub Actions</td><td><code>anp-in-ecr01</code></td><td>443 HTTPS</td><td><code>ANP-IN-GHDEPLOY-POLICY01</code></td></tr>
+      <tr><td>Deploy</td><td>GitHub Actions</td><td>ECS <code>ANP-IN-SVC01</code></td><td>443 HTTPS</td><td><code>ANP-IN-GHDEPLOY-POLICY01</code></td></tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>

@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio - New AWS Architecture with Lambda & Database</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #e2e8f0; padding: 20px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    h1 { font-size: 32px; margin-bottom: 10px; color: #60a5fa; }
+    .subtitle { color: #94a3b8; margin-bottom: 30px; font-size: 16px; }
+    .comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 40px; }
+    .arch-box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px; }
+    .arch-title { font-size: 18px; font-weight: 600; color: #60a5fa; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #334155; }
+    .component { background: #0f172a; border-left: 3px solid #60a5fa; padding: 12px; margin: 10px 0; border-radius: 4px; font-size: 14px; }
+    .component-new { border-left-color: #f97316; }
+    .component-title { font-weight: 600; color: #e2e8f0; }
+    .component-desc { color: #cbd5e1; font-size: 13px; margin-top: 4px; }
+    .new-badge { display: inline-block; background: #f97316; color: white; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 3px; margin-left: 8px; }
+    .diagram-wrapper { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; overflow-x: auto; margin-bottom: 40px; }
+    svg { max-width: 100%; height: auto; min-width: 1200px; }
+    .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 40px; padding: 20px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; }
+    .legend-item { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .legend-color { width: 16px; height: 16px; border-radius: 3px; border: 2px solid currentColor; }
+    .data-flow { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; margin-bottom: 40px; }
+    .flow-step { display: flex; align-items: center; margin: 12px 0; font-size: 14px; }
+    .flow-number { background: #60a5fa; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; margin-right: 16px; flex-shrink: 0; }
+    .flow-text { flex: 1; }
+    .flow-arrow { text-align: center; color: #60a5fa; font-size: 20px; margin: 8px 0; }
+    .metrics-table { width: 100%; border-collapse: collapse; background: #1e293b; border: 1px solid #334155; border-radius: 12px; overflow: hidden; margin-bottom: 40px; }
+    .metrics-table th, .metrics-table td { padding: 12px; text-align: left; border-bottom: 1px solid #334155; font-size: 13px; }
+    .metrics-table th { background: #0f172a; color: #60a5fa; font-weight: 600; }
+    .metrics-table tr:last-child td { border-bottom: none; }
+    .cost-row { background: #0f172a; }
+    .cost-row.total { background: #1f3a5f; font-weight: 600; border-top: 2px solid #60a5fa; }
+    @media (max-width: 1024px) { .comparison { grid-template-columns: 1fr; } }
+    code { background: #0f172a; padding: 2px 6px; border-radius: 3px; font-family: 'Courier New', monospace; color: #c7d2fe; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🏗️ Portfolio AWS Architecture</h1>
+    <p class="subtitle">New Infrastructure with Lambda Backend & Database</p>
+
+    <h2 style="font-size: 20px; margin: 30px 0 20px; color: #60a5fa;">Current vs New Architecture</h2>
+
+    <div class="comparison">
+      <!-- CURRENT -->
+      <div class="arch-box">
+        <div class="arch-title">Current Infrastructure</div>
+
+        <div class="component">
+          <div class="component-title">🌐 Route 53</div>
+          <div class="component-desc">DNS resolver for domain</div>
+        </div>
+
+        <div class="component">
+          <div class="component-title">🔒 ACM Certificate</div>
+          <div class="component-desc">HTTPS encryption</div>
+        </div>
+
+        <div class="component">
+          <div class="component-title">🔀 ALB</div>
+          <div class="component-desc">Load balancer (HTTPS 443)</div>
+        </div>
+
+        <div class="component">
+          <div class="component-title">📦 ECS Fargate</div>
+          <div class="component-desc">2 nginx containers :8080</div>
+        </div>
+
+        <div class="component">
+          <div class="component-title">🖼️ ECR</div>
+          <div class="component-desc">Container images storage</div>
+        </div>
+
+        <div class="component">
+          <div class="component-title">📊 CloudWatch</div>
+          <div class="component-desc">Logs only (no data storage)</div>
+        </div>
+
+        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #334155; color: #94a3b8; font-size: 13px;">
+          <strong style="color: #cbd5e1;">Missing:</strong><br>
+          ❌ No backend API<br>
+          ❌ No database<br>
+          ❌ No data caching<br>
+          ❌ No historical metrics
+        </div>
+      </div>
+
+      <!-- NEW -->
+      <div class="arch-box">
+        <div class="arch-title">New Infrastructure ⭐</div>
+
+        <div class="component">
+          <div class="component-title">🌐 Route 53</div>
+          <div class="component-desc">DNS resolver for domain</div>
+        </div>
+
+        <div class="component">
+          <div class="component-title">🔒 ACM Certificate</div>
+          <div class="component-desc">HTTPS encryption</div>
+        </div>
+
+        <div class="component">
+          <div class="component-title">🔀 ALB</div>
+          <div class="component-desc">Load balancer (HTTPS 443)</div>
+        </div>
+
+        <div class="component">
+          <div class="component-title">📦 ECS Fargate</div>
+          <div class="component-desc">2 nginx containers :8080</div>
+        </div>
+
+        <div class="component component-new">
+          <div class="component-title">🔌 API Gateway<span class="new-badge">NEW</span></div>
+          <div class="component-desc">Backend REST API endpoint</div>
+        </div>
+
+        <div class="component component-new">
+          <div class="component-title">⚡ Lambda Functions<span class="new-badge">NEW</span></div>
+          <div class="component-desc">Metrics handler & processor</div>
+        </div>
+
+        <div class="component component-new">
+          <div class="component-title">💾 DynamoDB<span class="new-badge">NEW</span></div>
+          <div class="component-desc">Cache metrics (5-min TTL)</div>
+        </div>
+
+        <div class="component component-new">
+          <div class="component-title">🗄️ RDS Aurora<span class="new-badge">NEW</span></div>
+          <div class="component-desc">Historical metrics database</div>
+        </div>
+
+        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #334155; color: #94a3b8; font-size: 13px;">
+          <strong style="color: #cbd5e1;">Now Included:</strong><br>
+          ✅ Serverless API layer<br>
+          ✅ Fast caching (< 10ms)<br>
+          ✅ Persistent database<br>
+          ✅ Historical data & trends
+        </div>
+      </div>
+    </div>
+
+    <h2 style="font-size: 20px; margin: 30px 0 20px; color: #60a5fa;">Architecture Diagram</h2>
+
+    <div class="diagram-wrapper">
+      <svg viewBox="0 0 1200 700" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+            <polygon points="0 0, 10 3, 0 6" fill="#94a3b8" />
+          </marker>
+          <marker id="arrowhead-blue" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+            <polygon points="0 0, 10 3, 0 6" fill="#60a5fa" />
+          </marker>
+          <marker id="arrowhead-orange" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+            <polygon points="0 0, 10 3, 0 6" fill="#f97316" />
+          </marker>
+        </defs>
+
+        <!-- Title sections -->
+        <text x="150" y="30" style="font-size: 14px; font-weight: 600; fill: #60a5fa;">EXTERNAL</text>
+        <text x="600" y="30" style="font-size: 14px; font-weight: 600; fill: #60a5fa;">AWS SERVICES</text>
+
+        <!-- EXTERNAL SERVICES -->
+        <rect x="40" y="50" width="260" height="80" rx="8" style="stroke: #334155; stroke-width: 1.5; fill: #0f172a;" />
+        <text x="60" y="75" style="font-size: 13px; font-weight: 600; fill: #e2e8f0;">👤 Visitor</text>
+        <text x="60" y="92" style="font-size: 11px; fill: #94a3b8;">Browser → HTTPS :443</text>
+        <text x="60" y="110" style="font-size: 11px; fill: #94a3b8;">Route 53 → ALB</text>
+
+        <rect x="320" y="50" width="260" height="80" rx="8" style="stroke: #334155; stroke-width: 1.5; fill: #0f172a;" />
+        <text x="340" y="75" style="font-size: 13px; font-weight: 600; fill: #e2e8f0;">🔧 GitHub Actions</text>
+        <text x="340" y="92" style="font-size: 11px; fill: #94a3b8;">Build & Deploy</text>
+        <text x="340" y="110" style="font-size: 11px; fill: #94a3b8;">Push to ECR</text>
+
+        <!-- AWS SERVICES -->
+        <rect x="600" y="50" width="130" height="80" rx="8" style="stroke: #60a5fa; stroke-width: 1.5; fill: #1e293b;" />
+        <text x="620" y="75" style="font-size: 12px; font-weight: 600; fill: #60a5fa;">Route 53</text>
+        <text x="620" y="92" style="font-size: 10px; fill: #cbd5e1;">DNS</text>
+
+        <rect x="750" y="50" width="130" height="80" rx="8" style="stroke: #60a5fa; stroke-width: 1.5; fill: #1e293b;" />
+        <text x="770" y="75" style="font-size: 12px; font-weight: 600; fill: #60a5fa;">ACM</text>
+        <text x="770" y="92" style="font-size: 10px; fill: #cbd5e1;">TLS Certificate</text>
+
+        <rect x="900" y="50" width="130" height="80" rx="8" style="stroke: #60a5fa; stroke-width: 1.5; fill: #1e293b;" />
+        <text x="920" y="75" style="font-size: 12px; font-weight: 600; fill: #60a5fa;">ECR</text>
+        <text x="920" y="92" style="font-size: 10px; fill: #cbd5e1;">Images</text>
+
+        <rect x="1050" y="50" width="130" height="80" rx="8" style="stroke: #60a5fa; stroke-width: 1.5; fill: #1e293b;" />
+        <text x="1070" y="75" style="font-size: 12px; font-weight: 600; fill: #60a5fa;">IAM</text>
+        <text x="1070" y="92" style="font-size: 10px; fill: #cbd5e1;">Access Control</text>
+
+        <!-- FRONTEND TIER -->
+        <text x="40" y="180" style="font-size: 14px; font-weight: 600; fill: #60a5fa;">FRONTEND TIER (ECS)</text>
+
+        <rect x="40" y="200" width="1120" height="150" rx="10" style="stroke: #34d399; stroke-width: 2; stroke-dasharray: 5,5; fill: rgba(52,211,153,0.03);" />
+
+        <rect x="60" y="220" width="260" height="80" rx="8" style="stroke: #34d399; stroke-width: 1.5; fill: #0f172a;" />
+        <text x="80" y="245" style="font-size: 12px; font-weight: 600; fill: #34d399;">🔀 ALB</text>
+        <text x="80" y="262" style="font-size: 10px; fill: #cbd5e1;">HTTPS :443</text>
+        <text x="80" y="278" style="font-size: 10px; fill: #cbd5e1;">Redirect HTTP</text>
+
+        <rect x="340" y="220" width="260" height="80" rx="8" style="stroke: #a78bfa; stroke-width: 1.5; fill: #0f172a;" />
+        <text x="360" y="245" style="font-size: 12px; font-weight: 600; fill: #a78bfa;">📦 ECS Task 1</text>
+        <text x="360" y="262" style="font-size: 10px; fill: #cbd5e1;">Zone A - nginx :8080</text>
+        <text x="360" y="278" style="font-size: 10px; fill: #cbd5e1;">Portfolio React</text>
+
+        <rect x="620" y="220" width="260" height="80" rx="8" style="stroke: #a78bfa; stroke-width: 1.5; fill: #0f172a;" />
+        <text x="640" y="245" style="font-size: 12px; font-weight: 600; fill: #a78bfa;">📦 ECS Task 2</text>
+        <text x="640" y="262" style="font-size: 10px; fill: #cbd5e1;">Zone B - nginx :8080</text>
+        <text x="640" y="278" style="font-size: 10px; fill: #cbd5e1;">Portfolio React</text>
+
+        <rect x="900" y="220" width="240" height="80" rx="8" style="stroke: #f97316; stroke-width: 2; fill: #0f172a;" />
+        <text x="920" y="245" style="font-size: 12px; font-weight: 600; fill: #f97316;">🌐 API Gateway</text>
+        <text x="920" y="262" style="font-size: 10px; fill: #cbd5e1; font-weight: 600;">← NEW ⭐</text>
+        <text x="920" y="278" style="font-size: 10px; fill: #cbd5e1;">Backend REST API</text>
+
+        <!-- BACKEND TIER -->
+        <text x="40" y="390" style="font-size: 14px; font-weight: 600; fill: #f97316;">BACKEND TIER (Lambda) ← NEW ⭐</text>
+
+        <rect x="40" y="410" width="1120" height="250" rx="10" style="stroke: #f97316; stroke-width: 2; fill: rgba(249,115,22,0.03);" />
+
+        <rect x="60" y="430" width="240" height="100" rx="8" style="stroke: #f97316; stroke-width: 2; fill: #0f172a;" />
+        <text x="80" y="460" style="font-size: 12px; font-weight: 600; fill: #f97316;">⚡ Lambda 1</text>
+        <text x="80" y="477" style="font-size: 10px; fill: #cbd5e1;">Metrics Handler</text>
+        <text x="80" y="493" style="font-size: 10px; fill: #cbd5e1;">• Fetch CloudWatch</text>
+        <text x="80" y="508" style="font-size: 10px; fill: #cbd5e1;">• Cache DynamoDB</text>
+
+        <rect x="320" y="430" width="240" height="100" rx="8" style="stroke: #f97316; stroke-width: 2; fill: #0f172a;" />
+        <text x="340" y="460" style="font-size: 12px; font-weight: 600; fill: #f97316;">⚡ Lambda 2</text>
+        <text x="340" y="477" style="font-size: 10px; fill: #cbd5e1;">Data Processor</text>
+        <text x="340" y="493" style="font-size: 10px; fill: #cbd5e1;">• Process metrics</text>
+        <text x="340" y="508" style="font-size: 10px; fill: #cbd5e1;">• Store to RDS</text>
+
+        <!-- DATABASES -->
+        <rect x="580" y="430" width="240" height="100" rx="8" style="stroke: #ec4899; stroke-width: 2; fill: #0f172a;" />
+        <text x="600" y="460" style="font-size: 12px; font-weight: 600; fill: #ec4899;">💾 DynamoDB</text>
+        <text x="600" y="477" style="font-size: 10px; fill: #cbd5e1;">Metrics Cache</text>
+        <text x="600" y="493" style="font-size: 10px; fill: #cbd5e1;">• TTL: 5 minutes</text>
+        <text x="600" y="508" style="font-size: 10px; fill: #cbd5e1;">• Ultra-fast lookup</text>
+
+        <rect x="840" y="430" width="240" height="100" rx="8" style="stroke: #ec4899; stroke-width: 2; fill: #0f172a;" />
+        <text x="860" y="460" style="font-size: 12px; font-weight: 600; fill: #ec4899;">🗄️ RDS Aurora</text>
+        <text x="860" y="477" style="font-size: 10px; fill: #cbd5e1;">Historical Metrics</text>
+        <text x="860" y="493" style="font-size: 10px; fill: #cbd5e1;">• Unlimited history</text>
+        <text x="860" y="508" style="font-size: 10px; fill: #cbd5e1;">• Trend analysis</text>
+
+        <rect x="60" y="550" width="1020" height="80" rx="8" style="stroke: #60a5fa; stroke-width: 1.5; fill: #0f172a;" />
+        <text x="80" y="575" style="font-size: 12px; font-weight: 600; fill: #60a5fa;">📊 CloudWatch</text>
+        <text x="80" y="592" style="font-size: 10px; fill: #cbd5e1;">Logs from ECS & Lambda • Metrics • Alarms</text>
+
+        <!-- ARROWS -->
+        <!-- Visitor to ALB -->
+        <line x1="300" y1="90" x2="440" y2="250" style="stroke: #94a3b8; stroke-width: 1.5; fill: none;" marker-end="url(#arrowhead)" />
+
+        <!-- ALB to ECS tasks -->
+        <line x1="320" y1="260" x2="470" y2="260" style="stroke: #34d399; stroke-width: 2; fill: none;" marker-end="url(#arrowhead)" />
+        <line x1="470" y1="300" x2="750" y2="260" style="stroke: #34d399; stroke-width: 2; fill: none;" marker-end="url(#arrowhead)" />
+
+        <!-- ECS to API Gateway -->
+        <line x1="880" y1="300" x2="1000" y2="300" style="stroke: #f97316; stroke-width: 2; fill: none;" marker-end="url(#arrowhead-orange)" />
+        <text x="910" y="320" style="font-size: 11px; fill: #f97316; font-weight: 600;">API calls</text>
+
+        <!-- API Gateway to Lambda -->
+        <line x1="940" y1="320" x2="180" y2="430" style="stroke: #f97316; stroke-width: 2; fill: none;" marker-end="url(#arrowhead-orange)" />
+        <line x1="940" y1="320" x2="460" y2="430" style="stroke: #f97316; stroke-width: 2; fill: none;" marker-end="url(#arrowhead-orange)" />
+
+        <!-- Lambda to Databases -->
+        <line x1="300" y1="530" x2="700" y2="480" style="stroke: #ec4899; stroke-width: 1.5; fill: none;" marker-end="url(#arrowhead)" />
+        <line x1="560" y1="530" x2="960" y2="480" style="stroke: #ec4899; stroke-width: 1.5; fill: none;" marker-end="url(#arrowhead)" />
+
+        <!-- Lambda & Databases to CloudWatch -->
+        <line x1="300" y1="530" x2="300" y2="550" style="stroke: #60a5fa; stroke-width: 1.5; fill: none;" marker-end="url(#arrowhead-blue)" />
+        <line x1="700" y1="530" x2="700" y2="550" style="stroke: #60a5fa; stroke-width: 1.5; fill: none;" marker-end="url(#arrowhead-blue)" />
+      </svg>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-color" style="border-color: #34d399;"></div>
+        <span>Frontend (ECS)</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="border-color: #f97316;"></div>
+        <span>Backend (Lambda) - NEW</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="border-color: #ec4899;"></div>
+        <span>Databases - NEW</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="border-color: #60a5fa;"></div>
+        <span>Monitoring</span>
+      </div>
+    </div>
+
+    <h2 style="font-size: 20px; margin: 30px 0 20px; color: #60a5fa;">Data Flow: Frontend Request to Metrics</h2>
+
+    <div class="data-flow">
+      <div class="flow-step">
+        <div class="flow-number">1</div>
+        <div class="flow-text"><strong>Frontend (Browser)</strong> calls <code>GET /metrics?service=portfolio&timeRange=300</code></div>
+      </div>
+
+      <div class="flow-arrow">↓</div>
+
+      <div class="flow-step">
+        <div class="flow-number">2</div>
+        <div class="flow-text"><strong>API Gateway</strong> routes request to Lambda Metrics Handler</div>
+      </div>
+
+      <div class="flow-arrow">↓</div>
+
+      <div class="flow-step">
+        <div class="flow-number">3</div>
+        <div class="flow-text"><strong>Lambda</strong> checks cache: <code>"metrics:portfolio:300"</code> in DynamoDB</div>
+      </div>
+
+      <div class="flow-arrow">↓</div>
+
+      <div class="flow-step">
+        <div class="flow-number">4A</div>
+        <div class="flow-text" style="color: #4ade80;"><strong>✓ Cache HIT:</strong> Return cached data instantly ⚡ <strong>~50-100ms</strong></div>
+      </div>
+
+      <div class="flow-step" style="margin-left: 60px;">
+        <strong style="color: #4ade80;">OR</strong>
+      </div>
+
+      <div class="flow-step">
+        <div class="flow-number">4B</div>
+        <div class="flow-text" style="color: #60a5fa;"><strong>✗ Cache MISS:</strong> Fetch from CloudWatch <strong>~500-1000ms</strong></div>
+      </div>
+
+      <div class="flow-arrow">↓</div>
+
+      <div class="flow-step">
+        <div class="flow-number">5</div>
+        <div class="flow-text"><strong>Lambda</strong> formats metrics data and caches in DynamoDB (5-min TTL)</div>
+      </div>
+
+      <div class="flow-arrow">↓</div>
+
+      <div class="flow-step">
+        <div class="flow-number">6</div>
+        <div class="flow-text"><strong>Response</strong> returns to frontend with <code>{ source: "cache|live", data: {...} }</code></div>
+      </div>
+
+      <div class="flow-arrow">↓</div>
+
+      <div class="flow-step">
+        <div class="flow-number">7</div>
+        <div class="flow-text"><strong>Dashboard</strong> displays metrics in real-time</div>
+      </div>
+    </div>
+
+    <h2 style="font-size: 20px; margin: 30px 0 20px; color: #60a5fa;">Monthly Cost Breakdown</h2>
+
+    <table class="metrics-table">
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Usage</th>
+          <th>Estimated Cost</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>ECS Fargate</strong></td>
+          <td>2×(0.25 vCPU, 0.5GB)</td>
+          <td>$50-70</td>
+          <td>Existing infrastructure</td>
+        </tr>
+        <tr>
+          <td><strong>Lambda</strong></td>
+          <td>100k invocations/day</td>
+          <td>$10-20</td>
+          <td>NEW - Scales automatically</td>
+        </tr>
+        <tr>
+          <td><strong>API Gateway</strong></td>
+          <td>100k requests/month</td>
+          <td>$5-10</td>
+          <td>NEW - REST API endpoint</td>
+        </tr>
+        <tr>
+          <td><strong>DynamoDB</strong></td>
+          <td>On-demand, cached reads</td>
+          <td>$5-10</td>
+          <td>NEW - Pay-per-request</td>
+        </tr>
+        <tr>
+          <td><strong>RDS Aurora</strong></td>
+          <td>db.t3.small, Multi-AZ</td>
+          <td>$40-60</td>
+          <td>NEW - Historical data</td>
+        </tr>
+        <tr>
+          <td><strong>CloudWatch</strong></td>
+          <td>Logs (ECS + Lambda)</td>
+          <td>$10-15</td>
+          <td>Increased logging</td>
+        </tr>
+        <tr>
+          <td><strong>ALB</strong></td>
+          <td>ALB hours + LCU</td>
+          <td>$20-30</td>
+          <td>Existing infrastructure</td>
+        </tr>
+        <tr>
+          <td><strong>NAT Gateway</strong></td>
+          <td>Processed bytes</td>
+          <td>$10-20</td>
+          <td>Existing infrastructure</td>
+        </tr>
+        <tr>
+          <td><strong>Route 53</strong></td>
+          <td>Hosted zone + queries</td>
+          <td>$1-5</td>
+          <td>Existing infrastructure</td>
+        </tr>
+        <tr>
+          <td><strong>ECR</strong></td>
+          <td>Storage</td>
+          <td>$1-5</td>
+          <td>Existing infrastructure</td>
+        </tr>
+        <tr class="cost-row total">
+          <td colspan="2"><strong>TOTAL MONTHLY COST</strong></td>
+          <td><strong>$155-250</strong></td>
+          <td><strong>+$80-150 from current</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 style="font-size: 20px; margin: 30px 0 20px; color: #60a5fa;">Key Benefits</h2>
+
+    <div class="arch-box">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+        <div>
+          <h3 style="color: #60a5fa; margin-bottom: 10px;">Performance ⚡</h3>
+          <ul style="list-style: none; color: #cbd5e1; font-size: 13px;">
+            <li>✅ Cached response: 50-100ms</li>
+            <li>✅ Fresh response: 500-1000ms</li>
+            <li>✅ Dashboard updates every 5s</li>
+            <li>✅ Sub-10ms database lookups</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="color: #60a5fa; margin-bottom: 10px;">Scalability 📈</h3>
+          <ul style="list-style: none; color: #cbd5e1; font-size: 13px;">
+            <li>✅ Lambda scales to 1000s of requests</li>
+            <li>✅ No server provisioning</li>
+            <li>✅ Auto-scales during traffic spikes</li>
+            <li>✅ Cost scales with usage</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="color: #60a5fa; margin-bottom: 10px;">Data Persistence 💾</h3>
+          <ul style="list-style: none; color: #cbd5e1; font-size: 13px;">
+            <li>✅ Historical metrics in RDS</li>
+            <li>✅ Unlimited data retention</li>
+            <li>✅ Trend analysis possible</li>
+            <li>✅ Audit trail of all changes</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="color: #60a5fa; margin-bottom: 10px;">API & Integration 🔌</h3>
+          <ul style="list-style: none; color: #cbd5e1; font-size: 13px;">
+            <li>✅ RESTful API endpoints</li>
+            <li>✅ Request validation</li>
+            <li>✅ Rate limiting built-in</li>
+            <li>✅ External app integration ready</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <h2 style="font-size: 20px; margin: 30px 0 20px; color: #60a5fa;">Next Steps</h2>
+
+    <div class="arch-box">
+      <ol style="color: #cbd5e1; font-size: 14px; line-height: 2;">
+        <li><strong>Week 1:</strong> Create IAM Lambda role, DynamoDB table, RDS Aurora cluster, API Gateway</li>
+        <li><strong>Week 2:</strong> Develop Lambda functions (Metrics Handler & Data Processor)</li>
+        <li><strong>Week 3:</strong> Deploy Lambda functions, configure API Gateway endpoints</li>
+        <li><strong>Week 4:</strong> Update ECS task to call API instead of CloudWatch directly</li>
+        <li><strong>Week 5:</strong> Production deployment with monitoring</li>
+        <li><strong>Week 6:</strong> Optimize performance and costs</li>
+      </ol>
+    </div>
+
+    <p style="text-align: center; color: #94a3b8; font-size: 13px; margin-top: 40px;">
+      See <strong>PORTFOLIO_LAMBDA_ARCHITECTURE.md</strong> for detailed implementation guide
+    </p>
+  </div>
+</body>
+</html>
