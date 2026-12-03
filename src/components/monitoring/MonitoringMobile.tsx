@@ -245,7 +245,10 @@ function MetricCard({ def, series }: { def: MetricDef; series: Series }) {
                             <Tooltip
                                 contentStyle={{ background: '#0f172a', border: '1px solid rgba(255,255,255,0.1)', fontSize: 12 }}
                                 labelStyle={{ color: 'rgba(255,255,255,0.7)' }}
-                                formatter={(val: number) => [`${num(val)} ${def.unit}`, def.title]}
+                                formatter={(value) => [
+                                    `${Number(value ?? 0).toFixed(1)}%`,
+                                    'CPU',
+                                ]}
                             />
                             <Area
                                 type="monotone"
