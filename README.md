@@ -1,24 +1,49 @@
-# Ajith Nellikott Krishnadas — Portfolio
+# Portfolio & Live Infrastructure Monitoring
 
-React + TypeScript + Vite portfolio with a React Three Fiber hero, GSAP ScrollTrigger reveals,
-Lenis smooth scrolling and Motion for UI transitions. Tailwind CSS v4 for styling.
+Personal portfolio at [ajithnellikott.in](https://ajithnellikott.in), deployed on AWS with containers, a load balancer, CI/CD, and a serverless monitoring service that tracks the site's own health.
 
-## Scripts
+![Architecture](docs/architecture.png)
 
-- `npm install`
-- `npm run dev` — local dev server
-- `npm run build` — type-check and production build
-- `npm run preview` — serve the production build
+[Interactive architecture diagram](https://ajithnellikott.in) · [Roadmap](docs/ROADMAP.md)
 
-## Where to edit content
+## Infrastructure (live)
 
-All copy, experience, skills, projects, education and links live in `src/config/profile.ts`.
+| Layer | Service | Configuration |
+|---|---|---|
+| DNS | Route 53 | Public hosted zone, alias records to the ALB |
+| TLS | ACM | Public certificate, DNS validation, renews automatically |
+| Edge | Application Load Balancer | Internet-facing, HTTP→HTTPS redirect, HTTPS 443 |
+| Compute | ECS Fargate | 2 nginx tasks across two AZs, rolling deploys, circuit breaker with rollback |
+| Scaling | ECS Service Auto Scaling | Target tracking on CPU, [MIN]–[MAX] tasks |
+| Network | VPC 10.0.0.0/16 | Public and private subnets in two AZs, NAT gateway in zone A |
+| Registry | ECR | Immutable tags, scan on push, keep last 10 images |
+| Security | Security groups | ALB open on 80/443; ECS tasks reachable only from the ALB on 8080 |
+| Identity | IAM | GitHub Actions uses OIDC with temporary credentials, no stored keys |
+| Cost | AWS Budgets | $100/month limit with email alerts |
+| Logs | CloudWatch Logs | Container logs, 1-month retention |
 
-## Before publishing
+## CI/CD
 
-- Add `public/resume.pdf` (the Download Resume button checks for it and shows a message if missing).
-- Set `linkedin` and `github` in `src/config/profile.ts`. Empty values show "coming soon" states instead of links.
-- Set `siteUrl` in `src/config/profile.ts` and the matching `og:url` / `canonical` / `og:image` values in `index.html`.
-- Add project `github` / `liveDemo` URLs and screenshots in `src/config/profile.ts`.
-- The contact form has no backend. It opens the visitor's email client with the message prefilled.
-  To send server-side, replace the `mailto` logic in `src/components/contact/ContactForm.tsx`.
+Push to `main` → GitHub Actions authenticates to AWS with OIDC → builds the image → pushes to ECR with the commit SHA as the tag → updates the ECS service → waits for stability.
+
+## Live monitoring
+
+The site includes a monitoring dashboard (desktop, 1024px and wider) that calls an AWS Lambda Function URL every 60 seconds.
+
+- **Lambda** reads ALB, ECS, and NAT metrics from CloudWatch, ECS service status, ACM certificate expiry, and AWS Budgets spend.
+- **Caching:** responses are cached for about 60 seconds to limit AWS API calls.
+- **Security:** auth type NONE, CORS limited to the live site origin, and a least-privilege IAM role with read-only permissions plus log writes.
+- **Isolation:** the function runs outside the VPC, so monitoring doesn't depend on the containers it observes.
+
+## Repository contents
+
+- `src/`: React and Three.js frontend
+- `lambda/monitoring/`: monitoring Lambda
+- `.github/workflows/deploy.yml`: build and deploy pipeline
+- `docs/`: architecture diagram and roadmap
+
+## Roadmap
+
+- Monitoring for [StockNear](https://…), a web application in development, once its backend is ready
+- Cache layer and historical metrics storage (see [ROADMAP.md](docs/ROADMAP.md))
+- Infrastructure as code with Terraform
