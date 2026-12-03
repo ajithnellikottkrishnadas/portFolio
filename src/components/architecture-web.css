@@ -439,6 +439,43 @@
     font-size: 0.9375rem;
   }
 
+  /* Live monitoring band (Lambda path) */
+  .aw-box-mon {
+    fill: rgba(244, 114, 182, 0.05);
+    stroke: rgba(244, 114, 182, 0.7);
+    stroke-dasharray: 5 3;
+  }
+  .aw-label-pink {
+    fill: #f9a8d4;
+  }
+  .aw-mon-browser {
+    fill: rgba(148, 163, 184, 0.06);
+    stroke: rgba(148, 163, 184, 0.6);
+    stroke-dasharray: 5 4;
+  }
+  .aw-mon-lambda {
+    fill: #3a1f35;
+    stroke: #f472b6;
+    stroke-width: 1.4;
+  }
+  .aw-mon-reads {
+    fill: #1d2b47;
+    stroke: var(--sky);
+  }
+  .aw-path.is-mon {
+    stroke: rgba(244, 114, 182, 0.8);
+    color: rgba(244, 114, 182, 0.85);
+  }
+  .aw-swatch-mon {
+    background: #f472b6;
+  }
+  .aw-card-mon {
+    border-color: rgba(244, 114, 182, 0.35);
+  }
+  .aw-card-mon .aw-card-why {
+    color: #f9a8d4;
+  }
+
   @media (max-width: 1180px) {
     .aw-main {
       grid-template-columns: 1fr;

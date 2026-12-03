@@ -66,7 +66,7 @@
     margin: 0;
     border: 1px solid rgba(148, 163, 255, 0.18);
     border-radius: 18px;
-    background: rgba(5, 8, 22, 0.6);
+    background: #0b1220;
     padding: 0.5rem;
     overflow: hidden;
   }
@@ -74,74 +74,118 @@
     display: block;
     width: 100%;
     height: auto;
+    color: #e2e8f0;
   }
 
+  /* Background zones */
   .m-arch-box-outside {
-    fill: rgba(148, 163, 184, 0.05);
-    stroke: rgba(148, 163, 184, 0.45);
-    stroke-dasharray: 5 4;
-  }
-  .m-arch-box-cloud {
-    fill: rgba(56, 189, 248, 0.04);
-    stroke: rgba(56, 189, 248, 0.55);
-    stroke-width: 1.5;
-  }
-  .m-arch-box-vpc {
-    fill: rgba(34, 197, 94, 0.05);
-    stroke: rgba(74, 222, 128, 0.6);
+    fill: #1e293b;
+    stroke: #94a3b8;
+    stroke-width: 2;
     stroke-dasharray: 6 4;
   }
+  .m-arch-box-cloud {
+    fill: #0c2a44;
+    stroke: #38bdf8;
+    stroke-width: 2.5;
+  }
+  .m-arch-box-vpc {
+    fill: #0f3324;
+    stroke: #4ade80;
+    stroke-width: 2;
+    stroke-dasharray: 8 5;
+  }
   .m-arch-box-az {
-    fill: rgba(255, 255, 255, 0.02);
-    stroke: rgba(148, 163, 255, 0.35);
-    stroke-dasharray: 3 3;
+    fill: #1e1b4b;
+    stroke: #a78bfa;
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
   }
   .m-arch-subnet-public {
-    fill: rgba(74, 222, 128, 0.12);
-    stroke: rgba(74, 222, 128, 0.45);
+    fill: #14532d;
+    stroke: #4ade80;
+    stroke-width: 1.5;
   }
   .m-arch-subnet-private {
-    fill: rgba(56, 189, 248, 0.1);
-    stroke: rgba(56, 189, 248, 0.4);
+    fill: #0c4a6e;
+    stroke: #38bdf8;
+    stroke-width: 1.5;
   }
 
+  /* Live monitoring band */
+  .m-arch-box-mon {
+    fill: #3b0a2a;
+    stroke: #f472b6;
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+  }
+  .m-arch-mon-browser {
+    fill: #334155;
+    stroke: #cbd5e1;
+    stroke-width: 1.5;
+  }
+  .m-arch-mon-lambda {
+    fill: #831843;
+    stroke: #f9a8d4;
+    stroke-width: 2;
+  }
+  .m-arch-mon-reads {
+    fill: #0c4a6e;
+    stroke: #7dd3fc;
+    stroke-width: 2;
+  }
+
+  /* Readable text */
   .m-arch-label {
-    font-size: 12px;
-    font-weight: 600;
-    fill: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    fill: #f8fafc;
   }
   .m-arch-label-green {
     fill: #86efac;
   }
+  .m-arch-label-pink {
+    fill: #f9a8d4;
+  }
   .m-arch-sub {
+    font-size: 12px;
+    fill: #e2e8f0;
+  }
+  .m-arch-node-title {
+    font-size: 13px;
+    font-weight: 700;
+    fill: #ffffff;
+  }
+  .m-arch-node-sub {
     font-size: 11px;
-    fill: var(--text-muted);
+    fill: #e2e8f0;
   }
 
+  /* Arrows */
   .m-arch-path {
     fill: none;
-    stroke: rgba(226, 232, 240, 0.55);
-    stroke-width: 1.6;
-    color: rgba(226, 232, 240, 0.7);
+    stroke: #e2e8f0;
+    stroke-width: 2.2;
     transition: stroke 0.25s ease, opacity 0.25s ease;
   }
   .m-arch-path.is-dashed {
     stroke-dasharray: 4 3;
   }
   .m-arch-path.is-sec {
-    stroke: rgba(252, 211, 77, 0.7);
-    color: rgba(252, 211, 77, 0.8);
+    stroke: #fcd34d;
   }
   .m-arch-path.is-release {
-    stroke: rgba(52, 211, 153, 0.7);
-    color: rgba(52, 211, 153, 0.85);
+    stroke: #34d399;
+  }
+  .m-arch-path.is-mon {
+    stroke: #f472b6;
   }
   .m-arch-path.is-lit {
     stroke: #38bdf8;
-    stroke-width: 2.6;
-    color: #38bdf8;
+    stroke-width: 3.2;
   }
 
+  /* One colour per group: node box fill and outline */
   .m-arch-node {
     cursor: pointer;
     transition: opacity 0.25s ease;
@@ -150,23 +194,43 @@
     opacity: 0.32;
   }
   .m-arch-node-box {
-    stroke-width: 1.2;
+    stroke-width: 1.5;
     transition: stroke-width 0.25s ease, filter 0.25s ease;
   }
   .m-arch-node.is-lit .m-arch-node-box {
-    stroke-width: 2.4;
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.6));
+    stroke-width: 3.5;
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7));
   }
-  .m-arch-node-title {
-    font-size: 12px;
-    font-weight: 600;
-    fill: var(--text);
+  .tone-ext .m-arch-node-box {
+    fill: #334155;
+    stroke: #cbd5e1;
   }
-  .m-arch-node-sub {
-    font-size: 10.5px;
-    fill: var(--text-muted);
+  .tone-cloud .m-arch-node-box {
+    fill: #075985;
+    stroke: #38bdf8;
+  }
+  .tone-net .m-arch-node-box {
+    fill: #4c1d95;
+    stroke: #c4b5fd;
+  }
+  .tone-sec .m-arch-node-box {
+    fill: #78350f;
+    stroke: #fcd34d;
+  }
+  .tone-compute .m-arch-node-box {
+    fill: #9a3412;
+    stroke: #fdba74;
+  }
+  .tone-ops .m-arch-node-box {
+    fill: #9f1239;
+    stroke: #fda4af;
+  }
+  .tone-release .m-arch-node-box {
+    fill: #065f46;
+    stroke: #6ee7b7;
   }
 
+  /* Legend */
   .m-arch-legend {
     list-style: none;
     margin: 0;
@@ -187,6 +251,27 @@
     height: 0.75rem;
     border-radius: 3px;
     display: inline-block;
+  }
+  .m-arch-legend .sw-ext {
+    background: #cbd5e1;
+  }
+  .m-arch-legend .sw-cloud {
+    background: #38bdf8;
+  }
+  .m-arch-legend .sw-net {
+    background: #c4b5fd;
+  }
+  .m-arch-legend .sw-sec {
+    background: #fcd34d;
+  }
+  .m-arch-legend .sw-compute {
+    background: #fdba74;
+  }
+  .m-arch-legend .sw-release {
+    background: #6ee7b7;
+  }
+  .m-arch-swatch-mon {
+    background: #f472b6;
   }
 
   /* Step and selection card */
@@ -269,50 +354,19 @@
     line-height: 1.6;
   }
 
-  /* Sections with tap-to-expand rows */
+  /* Detail sections */
   .m-arch-section {
     border-top: 1px solid rgba(255, 255, 255, 0.1);
     padding-top: 1rem;
     display: grid;
     gap: 0.75rem;
   }
-  .m-arch-section h4 {
-    margin: 0;
+  .m-arch-tiles-3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .m-arch-tiles-3 .m-arch-tile {
     font-size: 0.8125rem;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
-    color: var(--text-muted);
-  }
-  .m-arch-accordion {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.5rem;
-  }
-  .m-arch-acc-btn {
-    width: 100%;
-    min-height: 2.75rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.6rem 0.8rem;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.03);
-    color: var(--text);
-    font-size: 0.875rem;
-    text-align: left;
-    cursor: pointer;
-  }
-  .m-arch-acc-btn[aria-expanded='true'] {
-    border-color: rgba(56, 189, 248, 0.5);
-  }
-  .m-arch-acc-btn strong {
-    display: block;
-    font-weight: 600;
-    overflow-wrap: anywhere;
+    padding: 0.6rem 0.4rem;
   }
   .m-arch-acc-why {
     display: block;
@@ -320,17 +374,13 @@
     font-size: 0.8125rem;
     color: var(--text-muted);
   }
-  .m-arch-acc-body {
-    margin: 0.25rem 0 0;
-    padding: 0.75rem 0.9rem;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.02);
-    display: grid;
-    gap: 0.6rem;
-    color: var(--text-muted);
-    font-size: 0.9375rem;
-    line-height: 1.6;
-    overflow-wrap: anywhere;
+  .m-arch-mon-card {
+    border-color: rgba(244, 114, 182, 0.35);
+  }
+  .m-arch-mon-why {
+    display: block;
+    font-size: 0.8125rem;
+    color: #f9a8d4;
   }
   .m-arch-group {
     display: grid;
@@ -396,4 +446,20 @@
   max-width: 760px;
   margin-left: auto;
   margin-right: auto;
+}
+/* Security group frame: see-through with a dashed yellow outline, so the ECS tasks show through. */
+.tone-frame .m-arch-node-box {
+  fill: rgba(252, 211, 77, 0.08);
+  stroke: #fcd34d;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+/* Stronger highlight for the step that is playing. */
+.m-arch-node.is-lit .m-arch-node-box {
+  stroke-width: 4;
+}
+.m-arch-path.is-lit {
+  stroke: #38bdf8;
+  stroke-width: 3.6;
 }

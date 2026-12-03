@@ -1,6 +1,6 @@
 // Single source of truth for all portfolio content.
 // Edit this file to update copy, links and experience without touching components.
-
+import Resume from "../../public/AjithNKResume-dec.pdf"
 export const profile = {
   name: 'Ajith Nellikott Krishnadas',
   shortName: 'Ajith Nellikott',
@@ -16,7 +16,7 @@ export const profile = {
   // Fill these in. Empty values render as clearly marked "add link" states, never as dead buttons.
   linkedin: 'https://www.linkedin.com/in/ajith-nellikott-0b79b7195/',
   github: 'https://github.com/ajithnellikottkrishnadas',
-  resumePath: '/resume.pdf',
+  resumePath: Resume,
   siteUrl: 'https://example.com', // TODO: set to the real production URL (used for SEO / Open Graph)
 } as const;
 

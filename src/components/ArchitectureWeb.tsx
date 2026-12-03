@@ -20,6 +20,34 @@ import './architecture-web.css';
 
 const LETTERS = 'ABCD';
 
+/* Live monitoring path: the dashboard calls a Lambda Function URL, which reads AWS APIs and returns JSON. */
+const MONITOR_CARDS = [
+  {
+    route: 'Browser dashboard → Lambda',
+    why: 'Fetches live stats every 60 seconds',
+    detail:
+      'The React dashboard runs in the visitor’s browser on desktop (1024 px and wider). It calls the Lambda Function URL over HTTPS 443 with ?site=portfolio&range=24H. The URL allows only the live site origin in CORS, so local pages fall back to sample data.',
+  },
+  {
+    route: 'Lambda → CloudWatch, ECS, ACM, Budgets',
+    why: 'Reads metrics and status from AWS APIs',
+    detail:
+      'The function uses its own execution role. It calls CloudWatch GetMetricData for ALB, ECS and NAT metrics, ECS DescribeServices and DescribeTasks for the cluster card, ACM DescribeCertificate for days until renewal, and Budgets for spend against the $100 limit.',
+  },
+  {
+    route: 'Lambda → Browser',
+    why: 'Returns one JSON response, cached about 60 seconds',
+    detail:
+      'The response has two parts: site (traffic, latency, CPU, memory, errors, healthy targets, NAT) and account (certificate days left, budget spend). Responses are cached for about 60 seconds, so repeated refreshes do not hit AWS every time.',
+  },
+  {
+    route: 'Lambda sits outside the VPC',
+    why: 'Uses IAM, not a security group',
+    detail:
+      'The function is not attached to the VPC, so it needs no security group or NAT path. It reaches AWS APIs over the AWS network and is authorised only by its IAM role (ANP-IN-MONROLE01). Its logs go to /aws/lambda/ANP-IN-MONFN01.',
+  },
+];
+
 /**
  * Desktop version of the architecture section. The same content and behaviour as the mobile view,
  * laid out as a canvas with a sticky inspector beside it.
@@ -32,7 +60,7 @@ export default function ArchitectureWeb() {
   const [filter, setFilter] = useState<Group | 'All'>('All');
   const [selected, setSelected] = useState<string | null>(null);
   const [showTech, setShowTech] = useState(false);
-  const [panel, setPanel] = useState<'connect' | 'overview' | null>(null);
+  const [panel, setPanel] = useState<'connect' | 'overview' | 'monitor' | null>(null);
 
   const steps = flow === 'request' ? REQUEST_STEPS : RELEASE_STEPS;
   const current = steps[Math.min(index, steps.length - 1)];
@@ -111,7 +139,7 @@ export default function ArchitectureWeb() {
 
           {/* Decorative for screen readers: the step list and the detail panels carry the content. */}
           <figure className="aw-diagram" aria-hidden="true">
-            <svg viewBox="0 0 360 790" role="presentation">
+            <svg viewBox="0 0 360 1090" role="presentation">
               <defs>
                 <marker id="aw-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
@@ -132,6 +160,30 @@ export default function ArchitectureWeb() {
               <rect x="196" y="586" width="128" height="34" rx="6" className="aw-subnet-public" />
               <text x="260" y="607" textAnchor="middle" className="aw-node-sub">ALB node</text>
               <rect x="196" y="624" width="128" height="46" rx="6" className="aw-subnet-private" />
+
+              {/* Live monitoring band, outside the AWS cloud box: browser → Lambda Function URL → AWS APIs. */}
+              <rect x="8" y="812" width="344" height="262" rx="14" className="aw-box-mon" />
+              <text x="18" y="832" className="aw-label aw-label-pink">Live monitoring path</text>
+
+              <rect x="24" y="846" width="320" height="50" rx="8" className="aw-mon-browser" />
+              <text x="184" y="866" textAnchor="middle" className="aw-node-title">Browser dashboard</text>
+              <text x="184" y="884" textAnchor="middle" className="aw-node-sub">Desktop only · refreshes every 60 s</text>
+
+              <path d="M184 896 V918" className="aw-path is-mon" markerEnd="url(#aw-arrow)" />
+              <text x="194" y="912" className="aw-node-sub">GET ?site=portfolio</text>
+
+              <rect x="24" y="918" width="320" height="56" rx="8" className="aw-mon-lambda" />
+              <text x="184" y="940" textAnchor="middle" className="aw-node-title">Lambda ANP-IN-MONFN01</text>
+              <text x="184" y="958" textAnchor="middle" className="aw-node-sub">Function URL · IAM role · returns JSON</text>
+
+              <path d="M184 974 V996" className="aw-path is-mon" markerEnd="url(#aw-arrow)" />
+              <text x="194" y="990" className="aw-node-sub">AWS API reads</text>
+
+              <rect x="24" y="996" width="320" height="56" rx="8" className="aw-mon-reads" />
+              <text x="184" y="1018" textAnchor="middle" className="aw-node-title">CloudWatch · ECS · ACM · Budgets</text>
+              <text x="184" y="1036" textAnchor="middle" className="aw-node-sub">Metrics, cluster status, cert days, spend</text>
+
+              <path d="M24 946 H14 V870 H24" className="aw-path is-mon is-dashed" markerEnd="url(#aw-arrow)" />
 
               {PATHS.map((p: Path) => {
                 const lit = litPaths.has(p.id);
@@ -189,6 +241,10 @@ export default function ArchitectureWeb() {
                 {l.label}
               </li>
             ))}
+            <li>
+              <span className="aw-swatch-mon" />
+              Live monitoring
+            </li>
           </ul>
         </section>
 
@@ -264,6 +320,9 @@ export default function ArchitectureWeb() {
           <button type="button" aria-pressed={panel === 'overview'} onClick={() => setPanel(panel === 'overview' ? null : 'overview')}>
             Overview
           </button>
+          <button type="button" aria-pressed={panel === 'monitor'} onClick={() => setPanel(panel === 'monitor' ? null : 'monitor')}>
+            Live monitoring
+          </button>
         </div>
 
         {panel === 'connect' && (
@@ -273,6 +332,18 @@ export default function ArchitectureWeb() {
                 <p className="aw-card-route">
                   {c.from} <span aria-hidden="true">→</span> {c.to}
                 </p>
+                <p className="aw-card-why">{c.why}</p>
+                <p className="aw-text">{c.detail}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {panel === 'monitor' && (
+          <ol className="aw-cards">
+            {MONITOR_CARDS.map((c) => (
+              <li key={c.route} className="aw-card aw-card-mon">
+                <p className="aw-card-route">{c.route}</p>
                 <p className="aw-card-why">{c.why}</p>
                 <p className="aw-text">{c.detail}</p>
               </li>
