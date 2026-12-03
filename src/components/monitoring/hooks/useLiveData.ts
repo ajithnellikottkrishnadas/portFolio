@@ -4,15 +4,11 @@ import { fetchAccount, fetchSite, type AccountResponse, type SiteId, type SiteRe
 
 const REFRESH_MS = 60_000; // the backend caches answers for 60 seconds, so faster polling gains nothing
 
-/** The Monitoring section is desktop-only, so phones never call the backend. */
-const isDesktop = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
-
 /** Live data for one website. Null while loading, when the site is not configured, or when the call fails. */
 export function useSiteData(site: SiteId, interval: TimeInterval): SiteResponse | null {
   const [data, setData] = useState<SiteResponse | null>(null);
 
   useEffect(() => {
-    if (!isDesktop()) return;
     const controller = new AbortController();
     let active = true;
     const load = () => {
@@ -37,7 +33,6 @@ export function useAccountData(): AccountResponse | null {
   const [data, setData] = useState<AccountResponse | null>(null);
 
   useEffect(() => {
-    if (!isDesktop()) return;
     const controller = new AbortController();
     let active = true;
     fetchAccount(controller.signal).then((d) => {

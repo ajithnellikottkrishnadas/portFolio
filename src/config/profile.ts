@@ -1,6 +1,5 @@
 // Single source of truth for all portfolio content.
 // Edit this file to update copy, links and experience without touching components.
-import Resume from "../../public/AjithNKResume-dec.pdf"
 export const profile = {
   name: 'Ajith Nellikott Krishnadas',
   shortName: 'Ajith Nellikott',
@@ -16,8 +15,10 @@ export const profile = {
   // Fill these in. Empty values render as clearly marked "add link" states, never as dead buttons.
   linkedin: 'https://www.linkedin.com/in/ajith-nellikott-0b79b7195/',
   github: 'https://github.com/ajithnellikottkrishnadas',
-  resumePath: Resume,
-  siteUrl: 'https://example.com', // TODO: set to the real production URL (used for SEO / Open Graph)
+  // Put AjithNKResume-dec.pdf in the project's public/ folder.
+  // Vite serves files in public from the site root; do not import them.
+  resumePath: '/AjithNKResume-dec.pdf',
+  siteUrl: 'https://ajithnellikott.in',
 } as const;
 
 export const navItems = [
@@ -257,34 +258,50 @@ export const experience: ExperienceItem[] = [
 export interface ProjectItem {
   id: string;
   title: string;
-  kind: 'Full-stack' | 'Infrastructure';
+  kind: 'Full-stack' | 'Infrastructure' | 'In progress';
   summary: string;
   tech: string[];
   features: string[];
-  github: string; // empty = "add link" state
-  liveDemo: string; // empty = "add link" state
-  screenshot: string | null; // null = placeholder shown
+  github: string;
+  liveDemo: string;
+  screenshot: string | null;
   accent: string;
 }
 
 export const projects: ProjectItem[] = [
   {
-    id: 'task-platform',
-    title: 'Task Assignment Management Platform',
+    id: 'portfolio',
+    title: 'Portfolio with Live AWS Monitoring',
     kind: 'Full-stack',
     summary:
-      'A full-stack task management platform designed to manage task assignments and user responsibilities through a centralized interface.',
-    tech: ['React.js', 'Node.js', 'Express.js', 'MongoDB', 'JWT', 'Axios'],
-    features: [
-      'JWT-based authentication.',
-      'Role-based access control.',
-      'RESTful API architecture.',
-      'React frontend with Axios integration.',
-      'MongoDB database using Mongoose.',
-      'Dynamic task management.',
+      'A personal portfolio built with React and Three.js, containerized with Docker and deployed on AWS ECS Fargate with an Application Load Balancer and automated GitHub Actions deployment.',
+    tech: [
+      'React',
+      'TypeScript',
+      'Three.js',
+      'Docker',
+      'AWS ECS Fargate',
+      'Amazon ECR',
+      'VPC',
+      'Application Load Balancer',
+      'Route 53',
+      'ACM',
+      'GitHub Actions',
+      'AWS Lambda',
     ],
-    github: '',
-    liveDemo: '',
+    features: [
+      'React-based interactive portfolio with Three.js visual elements.',
+      'Dockerized application deployed using Amazon ECS Fargate.',
+      'Custom VPC with public and private subnets across two Availability Zones.',
+      'Application Load Balancer handling HTTPS traffic and forwarding requests to ECS tasks.',
+      'Amazon ECR for container image storage.',
+      'Route 53 DNS configuration and ACM SSL/TLS certificate.',
+      'GitHub Actions CI/CD using IAM OIDC authentication.',
+      'Rolling deployments and deployment circuit-breaker rollback.',
+      'AWS Lambda-based infrastructure and application monitoring.',
+    ],
+    github: 'https://github.com/ajithnellikottkrishnadas/portFolio',
+    liveDemo: 'https://ajithnellikott.in',
     screenshot: null,
     accent: '#38bdf8',
   },
@@ -293,40 +310,76 @@ export const projects: ProjectItem[] = [
     title: 'Employee & Customer Management Dashboard',
     kind: 'Full-stack',
     summary:
-      'A responsive management dashboard providing CRUD functionality for managing employee and customer records.',
-    tech: ['MERN Stack', 'JWT', 'MVC', 'React Router', 'MongoDB'],
-    features: [
-      'Create, Read, Update, Delete operations.',
-      'JWT authentication.',
-      'MVC architecture.',
-      'React Router navigation.',
-      'Axios API integration.',
-      'Toast notifications.',
+      'A MERN stack management application for handling employee and customer records with authentication and CRUD operations.',
+    tech: [
+      'MongoDB',
+      'Express.js',
+      'React',
+      'Node.js',
+      'JWT',
+      'MVC',
+      'React Router',
+      'Axios',
     ],
-    github: '',
+    features: [
+      'Create, read, update, and delete employee records.',
+      'Create, read, update, and delete customer records.',
+      'JWT-based authentication.',
+      'MVC-based application structure.',
+      'React Router navigation.',
+      'Axios-based frontend and backend API communication.',
+      'Toast notifications for user interactions.',
+    ],
+    github:
+      'https://github.com/ajithnellikottkrishnadas/CUSTOMER-EMPLOYEE-Relationship-Management-MERN-CRUD-APP',
     liveDemo: '',
     screenshot: null,
     accent: '#a78bfa',
   },
   {
-    id: 'cloud-ops',
-    title: 'Cloud Infrastructure Operations',
-    kind: 'Infrastructure',
+    id: 'shopnear',
+    title: 'ShopNear — Microservices-Based E-Commerce Web Application',
+    kind: 'In progress',
     summary:
-      'Professional infrastructure operations experience supporting AWS cloud environments. Described at a high level; no internal architecture or metrics are published here.',
-    tech: ['AWS', 'EC2', 'S3', 'EBS', 'FSx', 'CloudWatch', 'AWS CLI', 'PowerShell'],
-    features: [
-      'Infrastructure monitoring.',
-      'Server maintenance.',
-      'Scheduled patch management.',
-      'Storage administration.',
-      'Infrastructure troubleshooting.',
-      'Operational automation.',
+      'A location-aware, multi-vendor e-commerce web application being designed around a microservices architecture. ShopNear aims to connect local vendors with nearby customers through independently developed backend services and an AWS-oriented deployment design.',
+    tech: [
+      'Microservices Architecture',
+      'React',
+      'Vite',
+      'TypeScript',
+      'Progressive Web App',
+      'Node.js',
+      'Docker',
+      'AWS ECS Fargate',
+      'Amazon ECR',
+      'Application Load Balancer',
+      'MongoDB',
+      'Redis',
+      'Amazon SQS',
+      'Amazon SNS',
+      'Amazon S3',
+      'CloudFront',
+      'Route 53',
+      'Amazon Bedrock (planned)',
     ],
-    github: '',
+    features: [
+      'Microservices architecture designed around independently deployable backend services.',
+      'React, Vite and TypeScript-based Progressive Web Application for buyers and local vendors.',
+      'API Gateway planned as a unified entry point for frontend requests.',
+      'Location Service for discovering nearby shops and vendors.',
+      'Catalog Search Service for product discovery and search.',
+      'Demand Alert Service for demand-related notifications and events.',
+      'Order Hold Service for managing order reservation workflows.',
+      'AWS ECS Fargate and Docker planned for containerized microservice deployment.',
+      'MongoDB for application data and Redis for caching in the proposed design.',
+      'Amazon SQS and SNS planned for asynchronous communication and event-driven workflows.',
+      'Amazon S3 and CloudFront planned for frontend and image delivery.',
+      'Amazon Bedrock vision and embeddings planned for AI-powered product discovery.',
+    ],
+    github: 'https://github.com/ajithnellikottkrishnadas/ShopNear',
     liveDemo: '',
     screenshot: null,
-    accent: '#22d3ee',
+    accent: '#34d399',
   },
 ];
 
